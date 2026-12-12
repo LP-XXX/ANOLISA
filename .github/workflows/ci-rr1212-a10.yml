@@ -1,0 +1,17 @@
+name: Review A10 Linux
+on:
+  push:
+    branches: [ci-rr1212-a10]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          bash tests/test-detect-cli-overrides.sh
+          bash tests/test-detect-unset-home.sh
+          make stamp-adapter-templates
+          bash tests/test-detect-cli-overrides.sh
