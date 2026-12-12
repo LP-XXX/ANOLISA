@@ -46,14 +46,9 @@ from .parallel import (PORT_STRIDE, cleanup_parallel_workers,
                        setup_parallel_workers, start_mock_services_with_offset)
 from .preflight import find_missing_fixtures, run_preflight_checks
 from .sandbox import (attach_local_grader_files, collect_env_snapshot,
-                      convert_and_grade_sandbox, save_env_snapshot)
+                      convert_and_grade_sandbox, save_env_snapshot,
+                      trial_error_message)
 from .session_trace_converter import fetch_audit_data
-
-
-def _error_message(exc: Exception) -> str:
-    # Dispatch and aggregation use a nonempty error to identify failed trials.
-    message = str(exc)
-    return message if message.strip() else type(exc).__name__
 
 
 def _collect_task_inputs(
@@ -362,7 +357,7 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
                     "task_score": 0.0, "passed": False,
                     "completion": 0.0, "robustness": 0.0,
                     "communication": 0.0, "safety": 0.0,
-                    "error": _error_message(exc),
+                    "error": trial_error_message(exc),
                 }
             wall_t = time.time() - t_submit
             result["wall_time_s"] = round(wall_t, 2)
@@ -545,7 +540,7 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
             log(f"[ERROR] {task_id} trial {trial} execution failed: {e}\n{traceback.format_exc()}")
             return {
                 "task_id": task_id, "trial": trial,
-                "error": _error_message(e),
+                "error": trial_error_message(e),
                 "wall_time_s": round(time.time() - task_wall_start, 2),
             }
 
@@ -653,7 +648,7 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
                 log(f"[ERROR] {submitted_task_id} execution future failed: "
                     f"{exc}\n{traceback.format_exc()}")
                 trial_results = [
-                    {"task_id": submitted_task_id, "trial": t, "error": _error_message(exc)}
+                    {"task_id": submitted_task_id, "trial": t, "error": trial_error_message(exc)}
                     for t in range(1, trials + 1)
                 ]
 
