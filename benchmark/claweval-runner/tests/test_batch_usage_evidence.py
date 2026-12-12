@@ -52,7 +52,11 @@ def grader_config():
     return {"model": "test", "api_key": "offline", "base_url": "http://localhost"}
 
 
-def test_batch_publishes_converted_usage_for_the_offline_report(tmp_path, monkeypatch):
+@pytest.mark.parametrize("delay, fails", [(0, False), (60, False), (60, True)])
+def test_batch_publishes_converted_usage_for_the_offline_report(tmp_path, monkeypatch, delay, fails):
+    now = 100.0
+    clock = SimpleNamespace(time=lambda: now, monotonic=lambda: now, sleep=lambda _: None)
+    monkeypatch.setattr(batch_runner, "time", clock)
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
     from analyze import build_structured_data
     from report_formatting import build_table
@@ -73,6 +77,10 @@ def test_batch_publishes_converted_usage_for_the_offline_report(tmp_path, monkey
         return SimpleNamespace(returncode=0)
 
     def grade(task_id, session, yaml_path, output, judge, *args, **kwargs):
+        nonlocal now
+        now += 2
+        if fails:
+            raise RuntimeError("grade failed")
         return {
             **pipeline.phase_grade(str(trace), yaml_path, judge),
             "trace_file": str(trace),
@@ -80,11 +88,16 @@ def test_batch_publishes_converted_usage_for_the_offline_report(tmp_path, monkey
 
     class OfflineWorkers(ThreadPoolExecutor):
         def submit(self, fn, *args, **kwargs):
-            if fn is grade:
-                return super().submit(fn, *args, **kwargs)
+            nonlocal now
+            if fn.__name__ != "_execute_task_all_trials":
+                now += 1  # Time queued before the worker starts.
+                future = super().submit(fn, *args, **kwargs)
+                future.exception()  # Finish before advancing the collector clock.
+                now += delay
+                return future
             future = Future()
             future.set_result(
-                [{"task_id": "T001", "trial": 1, "session_file": "session.jsonl"}]
+                [{"task_id": "T001", "trial": 1, "wall_time_s": 4, "session_file": "session.jsonl"}]
             )
             return future
 
@@ -130,6 +143,13 @@ def test_batch_publishes_converted_usage_for_the_offline_report(tmp_path, monkey
         None,
     )
     tasks = json.loads((results_dir / "batch_results.json").read_text(encoding="utf-8"))
+    report = json.loads((results_dir / "batch_summary.json").read_text(encoding="utf-8"))
+    trial = tasks[0]["trials"][0]
+    assert trial["wall_time_s"] == report["total_wall_time_s"] == 7
+    if fails:
+        assert trial["error"] == "grade failed"
+        assert not trial["passed"]
+        return
     summary = build_structured_data(tasks, {}, "batch")["summary"]
     assert (
         summary["total_input_tokens"],

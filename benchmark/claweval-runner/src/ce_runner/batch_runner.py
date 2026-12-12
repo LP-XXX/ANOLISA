@@ -29,6 +29,7 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -343,23 +344,29 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
 
     atexit.register(_emergency_cleanup)
 
+    def _grade_trial(
+        exec_seconds: float, submitted: float, *args: Any, **kwargs: Any
+    ) -> dict[str, Any]:
+        # Include queue time, but stop before the collector waits for other tasks.
+        try:
+            result = convert_and_grade_sandbox(*args, **kwargs)
+        except Exception as exc:
+            result = {
+                "task_score": 0.0, "passed": False,
+                "completion": 0.0, "robustness": 0.0,
+                "communication": 0.0, "safety": 0.0,
+                "error": str(exc),
+            }
+        elapsed = time.monotonic() - submitted
+        return {**result, "wall_time_s": round(exec_seconds + elapsed, 2)}
+
     def _collect_completed():
         """Check for completed grade futures and log results."""
         nonlocal finished_count
         done_futs = [f for f in grade_futures if f.done()]
         for fut in done_futs:
-            task_id, trial, t_submit, sid = grade_futures.pop(fut)
-            try:
-                result = fut.result()
-            except Exception as exc:
-                result = {
-                    "task_score": 0.0, "passed": False,
-                    "completion": 0.0, "robustness": 0.0,
-                    "communication": 0.0, "safety": 0.0,
-                    "error": str(exc),
-                }
-            wall_t = time.time() - t_submit
-            result["wall_time_s"] = round(wall_t, 2)
+            task_id, trial, sid = grade_futures.pop(fut)
+            result = fut.result()
             with results_lock:
                 finished_count += 1
                 fc = finished_count
@@ -676,21 +683,20 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
                 # Submit convert+grade
                 session_file = exec_result["session_file"]
                 sid = exec_result.get("session_id", "")
-                t_submit = time.time() - exec_result.get("wall_time_s", 0)
 
                 # Determine port offset for correct audit-data fetching
                 _slot = task_slots.get(task_yaml, {})
                 _port_offset = _slot.get("port_offset", 0)
 
                 gfut = grade_pool.submit(
-                    convert_and_grade_sandbox, task_id, session_file,
+                    _grade_trial, exec_wt, time.monotonic(), task_id, session_file,
                     task_yaml, trace_dir, judge_config,
                     exec_result.get("env_snapshot_path"), sid,
                     mock_port_offset=_port_offset,
                     audit_data_path=exec_result.get("audit_data_path"),
                 )
                 log(f"  >> grading {task_id} trial {trial}")
-                grade_futures[gfut] = (task_id, trial, t_submit, sid)
+                grade_futures[gfut] = (task_id, trial, sid)
 
                 _collect_completed()
 
