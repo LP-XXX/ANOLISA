@@ -1,0 +1,15 @@
+name: Lane3 e15
+on:
+  push:
+    branches: [ci-lane3-e15-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install pytest
+          python -m pytest -q src/agentsight/scripts/benchmark/tests/test_ffi_resource_run.py src/agentsight/scripts/benchmark/tests/test_validate_results.py -k "test_v2_ or test_callback_ or test_validate_results"
