@@ -262,7 +262,15 @@ def from_proxy_log(
                 (message.get("tool_calls") or []) if isinstance(message, dict) else []
             ):
                 if isinstance(call, dict) and isinstance(call_id := call.get("id"), str):
-                    names[call_id] = (call.get("function") or {}).get("name")
+                    function = call.get("function")
+                    name = function.get("name") if isinstance(function, dict) else None
+                    if not isinstance(name, str) or not name.strip():
+                        name = None
+                    # Once declarations disagree, later repeats cannot resolve the ID.
+                    if call_id not in names:
+                        names[call_id] = name
+                    elif names[call_id] != name:
+                        names[call_id] = None
         pairs, skipped = pair_tool_results(before, after)
         unpaired += skipped
         for call_id, original, compressed in pairs:

@@ -64,3 +64,29 @@ def test_proxy_since_excludes_missing_malformed_and_non_string_timestamps(tmp_pa
         "later_naive_utc",
         "later_z",
     ]
+
+
+def test_proxy_tool_names_require_agreement(tmp_path: Path) -> None:
+    cases = [
+        (["read"], "read"),
+        (["read", "read"], "read"),
+        (["read", "list"], None),
+        (["list", "read"], None),
+        (["read", "list", "read"], None),
+        ([None], None),
+        ([None, "read"], None),
+        (["read", None], None),
+        ([], None),
+    ]
+    for names, expected in cases:
+        entry = _make_proxy_entry("id", "2026-12-04T00:00:00Z")
+        calls = [
+            {"id": "id", "function": {"name": name} if name else {}} for name in names
+        ]
+        entry["request_messages"].insert(0, {"role": "assistant", "tool_calls": calls})
+        data = _run_proxy(tmp_path, [entry])
+        assert data["changed_results"] == 1
+        assert data["unpaired_tool_results"] == 0
+        (row,) = data["rows"]
+        assert (row["original"], row["compressed"]) == ("before-id", "id")
+        assert row["tool_name"] == expected, names
