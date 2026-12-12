@@ -1,0 +1,20 @@
+name: Review 12448 Linux
+on:
+  push:
+    branches: [ci-suggest-12448-0b7cace]
+permissions:
+  contents: read
+jobs:
+  l4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b7cace343ad163775df5bd0b64084a4a129c9aa
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          git rev-parse HEAD
+          make -C src/tokenless test-detect-scripts
