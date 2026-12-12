@@ -1,0 +1,20 @@
+name: Review 12480 Linux
+on:
+  push:
+    branches: [ci-review2-12480]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 0ae87847cfee152b473c76835f79982c8ec1201c
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python src/tokenless/tests/test_rewrite_benchmark.py -v
