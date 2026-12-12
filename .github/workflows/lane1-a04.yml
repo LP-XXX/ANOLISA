@@ -1,0 +1,22 @@
+name: Lane1 A04
+on:
+  push:
+    branches: [ci-lane1-a04]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - working-directory: src/ws-ckpt/src/plugins
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest -q hermes/tests/test_hermes_cron.py
+          cd openclaw
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm test -- src/__tests__/cron.test.ts
