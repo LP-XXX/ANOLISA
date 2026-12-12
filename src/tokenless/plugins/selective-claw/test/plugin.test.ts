@@ -9,6 +9,35 @@ type ToolFactory = (context: { sessionId?: string }) => {
   execute(id: string, params: { turn_ids: number[] }): Promise<{ details: RecallResult }>;
 };
 
+it("closes the database before propagating a migration failure", () => {
+  const db = connection.createConnection(":memory:");
+  const registerContextEngine = vi.fn();
+  const registerTool = vi.fn();
+  try {
+    db.exec("CREATE TABLE messages (x INTEGER)");
+    vi.spyOn(connection, "createConnection").mockReturnValue(db);
+    const close = vi.spyOn(db, "close");
+    expect(() => activate({ registerContextEngine, registerTool })).toThrow(/no such column: session_id/);
+    expect(registerContextEngine).not.toHaveBeenCalled();
+    expect(registerTool).not.toHaveBeenCalled();
+    expect(db.isOpen).toBe(false);
+    expect(close).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.restoreAllMocks();
+    if (db.isOpen) db.close();
+  }
+});
+
+it("skips opening the database when disabled", () => {
+  const open = vi.spyOn(connection, "createConnection");
+  try {
+    activate({ pluginConfig: { enabled: false }, registerContextEngine: vi.fn() });
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
 describe("registered expand_turn tool", () => {
   let db: DatabaseSync;
   let engine: SelectiveContextEngine;
