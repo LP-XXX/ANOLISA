@@ -1,0 +1,17 @@
+name: lane2-C06
+on: push
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 98ad756c09724750582c9f8f84772581d90b605c
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.6"
+      - run: |
+          python -m pip install pytest requests beautifulsoup4 markdownify==1.2.4 markdown-it-py
+          python -m pytest -q src/os-skills/tests/test_crawl_docs*.py
