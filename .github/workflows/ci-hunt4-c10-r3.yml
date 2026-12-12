@@ -1,0 +1,38 @@
+name: Hunt4 C10 r3
+on:
+  push:
+    branches: [ci-hunt4-c10-r3]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.6'
+      - run: |
+          cd src/agentsight
+          export RUSTUP_TOOLCHAIN=stable
+          gen="$RUNNER_TEMP/header"
+          cargo new --bin "$gen"
+          printf 'cbindgen = "=0.27.0"\nsyn = "=2.0.119"\n' >> "$gen/Cargo.toml"
+          cat > "$gen/src/main.rs" <<'RS'
+          fn main() {
+              cbindgen::Builder::new()
+                  .with_crate(std::env::current_dir().unwrap())
+                  .with_config(cbindgen::Config::from_file("cbindgen.toml").unwrap())
+                  .with_parse_exclude(&["skill_metrics".to_string()])
+                  .generate().unwrap().write_to_file("include/agentsight.h");
+          }
+          RS
+          mkdir -p include
+          cargo run --manifest-path "$gen/Cargo.toml"
+          cd scripts/benchmark
+          python -m pip install -r requirements.txt
+          python -m pytest -q tests --ignore=tests/test_agent_load.py --ignore=tests/test_resource_run.py --ignore=tests/test_ffi_resource_run.py --ignore=tests/test_resource_port_reuse.py || first=$?
+          python -m pytest -q tests/test_agent_load.py tests/test_resource_run.py tests/test_ffi_resource_run.py tests/test_resource_port_reuse.py
+          exit "${first:-0}"
