@@ -695,12 +695,16 @@ fn analyze(root: &SkillRoot, deadline: Instant) -> Result<(Value, i64), SkillSec
     // between preparation and execution cannot redirect the read.
     let directory = match root.open_verified() {
         Ok(directory) => directory,
+        Err(error) if !root.accepts_input_diagnostics() => return Err(error),
         Err(error) => {
             let SkillSecError::Io { ref source, .. } = error else {
                 return Err(error);
             };
             let (code, message) = match source.kind() {
                 std::io::ErrorKind::NotFound => ("root-not-found", "Skill root does not exist."),
+                std::io::ErrorKind::NotADirectory if root.io_dir.is_symlink() => {
+                    ("root-symlink", "Skill root must not be a symbolic link.")
+                }
                 std::io::ErrorKind::NotADirectory => {
                     ("root-not-directory", "Skill root is not a directory.")
                 }
@@ -1572,6 +1576,31 @@ mod tests {
         // World-readable mode cannot widen a mount's single authenticated trust domain.
         let denied = executor.execute(&control(), &request(check(&identity), peer + 1, peer));
         assert_eq!(denied.error_type, "PermissionDenied");
+    }
+
+    #[test]
+    fn analyze_preserves_execution_errors_for_lost_roots() {
+        let (_temporary, _service, mut root) = fixture();
+        root.pin().unwrap();
+        let mapped = SkillRoot::resolved(root.identity.clone(), root.io_dir.clone()).unwrap();
+        std::fs::rename(&root.io_dir, root.io_dir.with_file_name("moved")).unwrap();
+        for lost in [&root, &mapped] {
+            assert!(matches!(
+                analyze(lost, deadline()),
+                Err(SkillSecError::Io { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn analyze_distinguishes_a_link_from_a_regular_file() {
+        let (temporary, _service, root) = fixture();
+        let link = temporary.path().join("link");
+        std::os::unix::fs::symlink(&root.io_dir, &link).unwrap();
+        let input = SkillRoot::direct(link).unwrap();
+        let (data, code) = analyze(&input, deadline()).unwrap();
+        assert_eq!(code, 2);
+        assert_eq!(data["errors"][0]["code"], "root-symlink");
     }
 
     #[test]
