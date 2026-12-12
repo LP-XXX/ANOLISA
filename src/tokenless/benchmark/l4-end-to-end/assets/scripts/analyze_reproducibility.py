@@ -37,6 +37,9 @@ def hosts(runs):
             continue
         name = os.path.basename(d)
         slot = name.split("-", 1)[0]
+        # Match the numbered slots used by the solve-rate report.
+        if not re.fullmatch(r"host[0-9]+", slot):
+            continue
         if slot in out:
             raise SystemExit(
                 f"ambiguous fleet slot {slot}: {out[slot]} and {name}; select a single fleet collection"

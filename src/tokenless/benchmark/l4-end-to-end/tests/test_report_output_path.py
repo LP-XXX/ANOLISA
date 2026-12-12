@@ -99,6 +99,9 @@ def test_report_requires_unambiguous_fleet_slots(
     original = report.read_bytes()
 
     (runs / "host1-notes.txt").touch()
+    (runs / "host-archive").mkdir()
+    (runs / "host-notes").mkdir()
+    (runs / "host2backup").mkdir()
     result = subprocess.run(command, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
     assert report.read_bytes() == original
