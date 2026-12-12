@@ -1,0 +1,16 @@
+name: Lane2 A08
+on:
+  push:
+    branches: [verify-lane2-A08-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/agent-sec-core/v2
+          cargo test -p asc-daemon-core --lib shell -- --nocapture
+          cargo test -p asc-daemon-core --lib exited_shell_releases_quota_and_live_shell_outlives_decision_expiry | tee /tmp/result
+          grep '1 passed' /tmp/result
