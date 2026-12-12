@@ -137,7 +137,7 @@ def load_reports(evals: str, runs: str | None = None, allow_legacy: bool = False
             continue
         cell_root = os.path.dirname(os.path.dirname(path))
         marker_path = os.path.join(cell_root, ".eval-complete")
-        m = re.search(r"repeat-(\d+)-arm-([a-z])", os.path.basename(cell_root))
+        m = re.fullmatch(r"repeat-(\d+)-arm-([a-z])", os.path.basename(cell_root))
         if not m:
             continue
         marker = ""
