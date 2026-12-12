@@ -1,0 +1,17 @@
+name: Verify B07
+on:
+  push:
+    branches: [ci-verify-lane4-B07]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/agentsight/dashboard
+        run: npm ci && npm run typecheck && npm run test:stale-load
