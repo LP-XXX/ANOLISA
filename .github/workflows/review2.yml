@@ -1,0 +1,23 @@
+name: Review 12487 Linux
+on:
+  push:
+    branches: [ci-review2-12487]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 4f9086993986dfdb7a5aac1053721f89b3bf9714
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pytest ruff
+          cd src/tokenless/benchmark/reporting
+          ruff format --check .
+          python -m pytest -q
