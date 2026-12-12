@@ -14,7 +14,7 @@ jobs:
           python-version: "3.11.6"
       - run: |
           cd src/agentsight
-          cargo install cbindgen --version 0.27.0 --debug
+          cargo install cbindgen --version 0.29.4 --debug
           mkdir -p include
           cbindgen --config cbindgen.toml --output include/agentsight.h .
           cd scripts/benchmark
