@@ -1,0 +1,15 @@
+name: Lane3 e14
+on:
+  push:
+    branches: [ci-lane3-e14-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install pytest
+          python -m pytest -q src/tokenless/benchmark/l4-end-to-end/tests/test_review_regressions.py src/tokenless/benchmark/l4-end-to-end/tests/test_reproducibility_repeat_args.py src/tokenless/benchmark/l4-end-to-end/tests/test_report_output_path.py -k "failed_report_is_not or interrupted_sweep or reproducibility or analyze_reproducibility"
