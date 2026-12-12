@@ -1,0 +1,24 @@
+name: Lane2 A06
+on:
+  push:
+    branches: [verify-lane2-A06-v2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang llvm libbpf-dev libelf-dev elfutils libssl-dev zlib1g-dev pkg-config
+          cd src/agentsight
+          f=src/analyzer/message/gemini.rs
+          sed -i '/deserialize_with = "deserialize_stop_sequences"/d' "$f"
+          set -o pipefail
+          if cargo test --lib malformed_stop_hints 2>&1 | tee /tmp/red; then exit 1; fi
+          grep 'optional hints must not invalidate' /tmp/red
+          git restore "$f"
+          cargo test --lib gemini
+          cargo fmt --all --check
+          cargo clippy --no-deps --lib -- -D warnings
