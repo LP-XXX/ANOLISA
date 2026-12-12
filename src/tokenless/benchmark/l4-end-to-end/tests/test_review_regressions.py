@@ -1581,6 +1581,7 @@ def test_report_shared_config_matches_the_snapshot_and_rejects_drift(
     [
         pytest.param(-2700, [-2700], False, id="overlap"),
         pytest.param(-0.1, [0], False, id="subsecond-overlap"),
+        pytest.param(-0.25, [0], False, id="quarter-second-overlap"),
         pytest.param(0, [0], True, id="touching"),
         pytest.param(1800, [1800], True, id="thirty-minute-gap"),
         pytest.param(1800.25, [1800], True, id="rounded-thirty-minute-gap"),
@@ -1616,6 +1617,7 @@ def test_run_integrity_contiguity(
 
     host = analysis.run_integrity(str(tmp_path), {"host1": "host1"})["by_host"]["host1"]
     assert host["inter_arm_gap_seconds"] == displayed_gaps
+    assert host["has_overlap"] is (None if gap_seconds is None else gap_seconds < 0)
     assert host["contiguous"] is contiguous
 
 

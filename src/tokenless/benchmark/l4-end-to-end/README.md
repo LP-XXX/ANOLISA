@@ -448,9 +448,9 @@ inside a single run, not from concurrent runs.
 
 The L4 analysis report marks a host's sweep as contiguous when its consecutive
 arms do not overlap and each gap rounds to at most 30 minutes. Any overlap
-sets `contiguous` to `false`, even when the displayed gap in
+sets `has_overlap` to `true` and `contiguous` to `false`, even when the displayed gap in
 `inter_arm_gap_seconds` rounds to zero. With fewer than two recorded arms,
-`contiguous` is `null`.
+`has_overlap` and `contiguous` are both `null`.
 
 **At `temperature=0` the seed is inert.** The runner pins greedy decoding for
 byte-comparable regression runs. Under greedy decoding a seed changes nothing, so
