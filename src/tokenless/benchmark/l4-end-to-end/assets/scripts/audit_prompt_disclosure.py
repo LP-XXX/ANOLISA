@@ -45,8 +45,18 @@ def added_lines(patch):
     by disclosure, and would inflate the hit ratio.
     """
     out = []
+    remaining = 0
     for ln in patch.splitlines():
-        if ln.startswith("+") and not ln.startswith("+++"):
+        # Only context and additions consume the hunk's new-file range.
+        # Inside that range even "+++ path" can be an added expression.
+        if ln.startswith("@@"):
+            header = re.match(r"@@ -\d+(?:,\d+)? \+\d+(?:,(\d+))? @@", ln)
+            remaining = int(header.group(1) or 1) if header else 0
+        elif remaining and ln.startswith((" ", "+")):
+            remaining -= 1
+        elif ln.startswith("+++"):
+            continue
+        if ln.startswith("+"):
             body = re.sub(r"\s+", " ", ln[1:].strip())
             if len(body.replace(" ", "")) >= 4:
                 out.append(body)
