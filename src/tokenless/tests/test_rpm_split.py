@@ -169,6 +169,46 @@ class RpmSplitTests(unittest.TestCase):
             )
             self.assertFalse(log.exists(), "Upgrade must not deregister the existing host plugins")
 
+    def test_qwenpaw_removal_without_ownership_helper(self) -> None:
+        removal = section(self.source, "%preun plugins").replace(
+            "%{_adapterdir_tokenless}", "./adapters"
+        )
+        for variable in ("QWENPAW_WORKING_DIR", "COPAW_WORKING_DIR"):
+            with self.subTest(variable=variable), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                plugin = root / "work/plugins/tokenless"
+                plugin.mkdir(parents=True)
+                script = (
+                    "unset QWENPAW_WORKING_DIR COPAW_WORKING_DIR\n"
+                    f"HOME=./home\n{variable}=./work\n"
+                    "rm() { echo removed >> commands; }\n"
+                    "bash() { echo \"$1\" >> commands; }\n"
+                    + removal
+                )
+
+                def run(count: int) -> str:
+                    return subprocess.run(
+                        [shutil.which("bash"), "-ec", script, "preun", str(count)],
+                        cwd=root, capture_output=True, text=True, check=True, timeout=10,
+                    ).stderr
+
+                commands = root / "commands"
+                self.assertEqual(run(0), "")
+                note = plugin / ".personal"
+                note.write_bytes(b"mine")
+                self.assertEqual(run(1), "")
+                warning = run(0)
+                self.assertFalse(commands.exists())
+                self.assertEqual(note.read_bytes(), b"mine")
+                self.assertIn("./work/plugins/tokenless", warning)
+                self.assertIn("review", warning)
+
+                helper = root / "adapters/qwenpaw/scripts/uninstall.sh"
+                helper.parent.mkdir(parents=True)
+                helper.touch()
+                self.assertEqual(run(0), "")
+                self.assertEqual(commands.read_text().splitlines(), ["./adapters/qwenpaw/scripts/uninstall.sh"])
+
     def test_install_recipe_owns_every_file_once(self) -> None:
         for custom in (False, True):
             with self.subTest(custom_roles=custom), tempfile.TemporaryDirectory() as temporary:

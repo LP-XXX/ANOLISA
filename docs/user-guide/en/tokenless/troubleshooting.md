@@ -196,6 +196,12 @@ anolisa adapter enable tokenless openclaw \
 
 The npm/manual install script differs in *how* it consents, not *whether*: it adds `--dangerously-force-unsafe-install` automatically whenever the installer still advertises that option as effective, because the plugin launches the fixed `tokenless` child process. Hosts that mark the option a deprecated no-op (OpenClaw 2026.6.5+) never receive it — there the safety scan is decided by `security.installPolicy`, so a rejection must be resolved by the operator relaxing that policy, not by re-running the script. Review the adapter and policy; do not enable it where that override is prohibited.
 
+## RPM removal warns about a missing QwenPaw helper
+
+If the QwenPaw uninstall script is missing, removing `tokenless-plugins`
+leaves the plugin directory in place. Review the path in the warning and
+keep any local files before removing leftover plugin files.
+
 ## QwenPaw install reports an unavailable SDK wheel
 
 The QwenPaw bundle installs the native Python SDK from a GitHub Release asset
