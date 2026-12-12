@@ -1,0 +1,21 @@
+name: Review 12421 Linux
+on:
+  push:
+    branches: [ci-suggest-12421-05c6e23]
+permissions:
+  contents: read
+jobs:
+  l4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 05c6e23f0f2ff4690f6b5d55dcbf988a72a86f22
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git rev-parse HEAD
+          python -m pip install pytest pydantic tiktoken
+          make -C src/tokenless test-benchmark-l4
