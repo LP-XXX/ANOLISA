@@ -1,0 +1,22 @@
+name: Review 12444 Linux
+on:
+  push:
+    branches: [ci-suggest-12444-0a0c5ed]
+permissions:
+  contents: read
+jobs:
+  l4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0a0c5edf05b92666313172a9523ee0787efc11ad
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git rev-parse HEAD
+          python -m pip install pytest pydantic tiktoken
+          make -C src/tokenless test-benchmark-l4
+          make -C src/tokenless test-benchmark-reporting
