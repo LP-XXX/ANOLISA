@@ -1,0 +1,16 @@
+name: Lane2 A07
+on:
+  push:
+    branches: [verify-lane2-A07-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/agentsight/dashboard
+          npm ci --no-audit --no-fund --registry=https://registry.npmjs.org --replace-registry-host=always
+          npm run test:stale-load
+          npm run build
