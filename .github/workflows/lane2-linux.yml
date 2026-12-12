@@ -1,0 +1,45 @@
+name: L4 review follow-up Linux
+on:
+  push:
+    branches: [ci-suggest2-fdd06c65]
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: PR ${{ matrix.pr }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 12457
+            sha: fdd06c65523b618a194667a33b5736eef4a26bc1
+          - pr: 12460
+            sha: f823e38f1791ac746f481ce28ab22b612fcdb538
+          - pr: 12461
+            sha: 0a11701932bfdd12aec3b07b89bcb6b4081a6aaa
+          - pr: 12468
+            sha: 1fe369db2fee835195a32d9b7e4011866edf4cb2
+          - pr: 12482
+            sha: 16d803b1f1ddf570afd3138b0b24dff92e9539dd
+          - pr: 12493
+            sha: b4608c5d4284854e69a966dab84352cbfef20692
+          - pr: 12495
+            sha: 83dec0fbb43dddc74f88993e32151bfb44704c6a
+          - pr: 12497
+            sha: 2d7a37fbe9cdc1310b1baf620c77a17e011a2a2f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          python -m pip install pytest pydantic tiktoken
+          make -C src/tokenless test-benchmark-l4
+      - if: matrix.pr == 12493
+        run: make -C src/tokenless test-benchmark-reporting
+      - run: bash scripts/docs-lint.sh
