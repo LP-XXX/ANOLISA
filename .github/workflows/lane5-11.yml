@@ -1,0 +1,20 @@
+name: Lane5 A11
+on:
+  push:
+    branches: [ci-verify-lane5-a11-v2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.6'
+      - run: python -m pip install pytest pyyaml requests
+      - run: python -m pytest -q benchmark/claweval-runner/tests/test_token_comparison_streaming.py
