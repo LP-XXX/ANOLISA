@@ -1,0 +1,14 @@
+name: Lane3 e13
+on:
+  push:
+    branches: [ci-lane3-e13-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 src/tokenless/tests/test_rewrite_benchmark.py -v
