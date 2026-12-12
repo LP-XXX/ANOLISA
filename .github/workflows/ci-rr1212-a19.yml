@@ -1,0 +1,15 @@
+name: Review A19 Linux
+on:
+  push:
+    branches: [ci-rr1212-a19]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          python3 -m pip install pytest
+          make test-benchmark-l4 L4_TEST_PYTHON=python3
