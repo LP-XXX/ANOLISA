@@ -1,0 +1,13 @@
+name: Lane6 A16
+on:
+  push:
+    branches: [ci-lane6-a16]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m unittest discover -s src/skillfs/tests -p 'test_skill_usage*.py'
