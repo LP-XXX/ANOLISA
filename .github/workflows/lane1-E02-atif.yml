@@ -1,0 +1,20 @@
+name: lane1-E02-atif
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d31a5e08060a10ca4ad91af026ccd323c9c7c45b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cd src/agentsight/dashboard
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          node --test tests/atif-import-deferred.test.cjs
