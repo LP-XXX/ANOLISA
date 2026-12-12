@@ -1,0 +1,31 @@
+name: Lane1 A02
+on:
+  push:
+    branches: [ci-lane1-a02-2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - working-directory: src/agentsight
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libelf-dev libbpf-dev clang llvm pkg-config zlib1g-dev libssl-dev protobuf-compiler
+          export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0
+          f=src/grader/evidence.rs
+          git show HEAD^:src/agentsight/$f | sed '/^#\[cfg(test)\]/,$d' >/tmp/base
+          sed -n '/^#\[cfg(test)\]/,$p' "$f" >>/tmp/base
+          cp /tmp/base "$f"
+          if cargo test --lib structured_output_tool_result_drives_the_tool_use_score >/tmp/red 2>&1; then exit 1; fi
+          tail -30 /tmp/red
+          grep -q 'left: false' /tmp/red
+          git restore "$f"
+          cargo fmt -- --check
+          cargo test --lib grader::
+          cargo clippy --lib --no-deps --message-format short 2>&1 | tee /tmp/lint; ! grep "src/grader/evidence.rs" /tmp/lint
+          cargo test --lib
