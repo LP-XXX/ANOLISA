@@ -1,0 +1,19 @@
+name: Lane6 A20-red
+on:
+  push:
+    branches: [ci-lane6-a20-red]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          cargo test -p tokenless-compressors --test golden_test git_diff || {
+            REGEN_GOLDENS=1 cargo test -p tokenless-compressors --test golden_test git_diff
+            echo "SNAP=$(base64 -w0 crates/tokenless-compressors/tests/fixtures/content/git_diff.expected.txt)"
+            cargo fmt -p tokenless-compressors -- --check || true
+            exit 1
+          }
