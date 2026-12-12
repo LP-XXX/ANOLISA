@@ -1,0 +1,39 @@
+name: Lane5 A15
+on:
+  push:
+    branches: [ci-verify-lane5-a15]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt,clippy
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang llvm libbpf-dev libelf-dev elfutils libssl-dev zlib1g-dev pkg-config perl
+          mkdir -p src/agentsight/frontend-dist
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/agentsight
+      - working-directory: src/agentsight
+        env:
+          CARGO_PROFILE_TEST_DEBUG: '0'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          cargo fmt --all --check
+          cp src/server/causal.rs /tmp/fixed.rs
+          git show HEAD^^:src/agentsight/src/server/causal.rs > src/server/causal.rs
+          if cargo test -p agentsight rendered_user_step_keeps_authored_request > /tmp/red 2>&1; then exit 1; fi
+          tail -40 /tmp/red
+          grep -q 'rendered_user_step_keeps_authored_request .*FAILED' /tmp/red
+          cp /tmp/fixed.rs src/server/causal.rs
+          cargo test -p agentsight server::causal
+          cargo clippy -p agentsight --all-targets -- -D warnings
