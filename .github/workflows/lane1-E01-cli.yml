@@ -1,0 +1,14 @@
+name: lane1-E01-cli
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4ebdf4d1641150e56eaddab2e3bc4dbb9b6745e4
+          persist-credentials: false
+      - run: |
+          make -C src/tokenless test-detect-scripts
