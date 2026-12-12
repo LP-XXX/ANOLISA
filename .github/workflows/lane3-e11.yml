@@ -1,0 +1,14 @@
+name: Lane3 e11
+on:
+  push:
+    branches: [ci-lane3-e11-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 src/skillfs/tests/test_skill_usage_from_session_logs.py
