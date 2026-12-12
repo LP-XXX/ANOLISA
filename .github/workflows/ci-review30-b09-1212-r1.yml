@@ -1,0 +1,28 @@
+name: Review B09 1
+on:
+  push:
+    branches: [ci-review30-b09-1212-r1]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - working-directory: benchmark/claweval-runner
+        run: |
+          python -m pip install pytest pyyaml httpx requests docker openai fastapi mcp pypdf trafilatura
+          export PYTHONPATH=src:scripts
+          git restore --source=HEAD^ -- src/ce_runner/batch_runner.py
+          if python -m pytest --noconftest -q --tb=short tests/test_batch_usage_evidence.py -k offline_report > /tmp/red 2>&1; then exit 1; fi
+          tail -18 /tmp/red
+          grep -q '1 failed, 3 passed' /tmp/red
+          git restore -- src/ce_runner/batch_runner.py
+          python -m pytest --noconftest -q tests/test_batch_task_identity.py tests/test_batch_aggregation.py tests/test_grading_failures.py tests/test_batch_usage_evidence.py tests/test_batch_output_format.py

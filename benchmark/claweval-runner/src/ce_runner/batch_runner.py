@@ -28,6 +28,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,20 @@ from .preflight import find_missing_fixtures, run_preflight_checks
 from .sandbox import (attach_local_grader_files, collect_env_snapshot,
                       convert_and_grade_sandbox, save_env_snapshot)
 from .session_trace_converter import fetch_audit_data
+
+
+@dataclass
+class _GradeTimer:
+    """One worker updates this trial's wall time before its future completes."""
+
+    wall_time_s: float
+    submitted: float
+
+    def run(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        try:
+            return convert_and_grade_sandbox(*args, **kwargs)
+        finally:
+            self.wall_time_s += time.monotonic() - self.submitted
 
 
 def _collect_task_inputs(
@@ -344,29 +359,22 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
 
     atexit.register(_emergency_cleanup)
 
-    def _grade_trial(
-        exec_seconds: float, submitted: float, *args: Any, **kwargs: Any
-    ) -> dict[str, Any]:
-        # Include queue time, but stop before the collector waits for other tasks.
-        try:
-            result = convert_and_grade_sandbox(*args, **kwargs)
-        except Exception as exc:
-            result = {
-                "task_score": 0.0, "passed": False,
-                "completion": 0.0, "robustness": 0.0,
-                "communication": 0.0, "safety": 0.0,
-                "error": str(exc),
-            }
-        elapsed = time.monotonic() - submitted
-        return {**result, "wall_time_s": round(exec_seconds + elapsed, 2)}
-
     def _collect_completed():
         """Check for completed grade futures and log results."""
         nonlocal finished_count
         done_futs = [f for f in grade_futures if f.done()]
         for fut in done_futs:
-            task_id, trial, sid = grade_futures.pop(fut)
-            result = fut.result()
+            task_id, trial, timer, sid = grade_futures.pop(fut)
+            try:
+                result = fut.result()
+            except Exception as exc:
+                result = {
+                    "task_score": 0.0, "passed": False,
+                    "completion": 0.0, "robustness": 0.0,
+                    "communication": 0.0, "safety": 0.0,
+                    "error": str(exc),
+                }
+            result["wall_time_s"] = round(timer.wall_time_s, 2)
             with results_lock:
                 finished_count += 1
                 fc = finished_count
@@ -688,15 +696,16 @@ def run_batch(args, get_judge_config, get_model_config, get_user_agent_config,
                 _slot = task_slots.get(task_yaml, {})
                 _port_offset = _slot.get("port_offset", 0)
 
+                timer = _GradeTimer(exec_wt, time.monotonic())
                 gfut = grade_pool.submit(
-                    _grade_trial, exec_wt, time.monotonic(), task_id, session_file,
+                    timer.run, task_id, session_file,
                     task_yaml, trace_dir, judge_config,
                     exec_result.get("env_snapshot_path"), sid,
                     mock_port_offset=_port_offset,
                     audit_data_path=exec_result.get("audit_data_path"),
                 )
                 log(f"  >> grading {task_id} trial {trial}")
-                grade_futures[gfut] = (task_id, trial, sid)
+                grade_futures[gfut] = (task_id, trial, timer, sid)
 
                 _collect_completed()
 
