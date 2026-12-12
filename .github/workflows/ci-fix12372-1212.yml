@@ -1,0 +1,15 @@
+name: Review A17 Linux
+on:
+  push:
+    branches: [ci-fix12372-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          python3 -m pip install pytest pydantic tiktoken
+          make test-benchmark-l4 L4_TEST_PYTHON=python3
