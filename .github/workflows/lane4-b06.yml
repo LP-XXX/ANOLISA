@@ -1,0 +1,23 @@
+name: Verify B06
+on:
+  push:
+    branches: [ci-verify-lane4-B06]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - working-directory: src/ws-ckpt/src/plugins/openclaw
+        run: npm ci && npm run typecheck && npm test -- src/__tests__/handlers.test.ts
+      - working-directory: src/ws-ckpt/src/plugins
+        run: python -m pytest -q hermes/tests/test_hermes_tools.py
