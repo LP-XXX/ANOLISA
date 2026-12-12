@@ -309,6 +309,7 @@ class TokenlessMiddleware(MiddlewareBase):
                             optimization,
                             attribution,
                             None,
+                            arguments_valid=False,
                         )
                     else:
                         yield item
@@ -360,6 +361,8 @@ class TokenlessMiddleware(MiddlewareBase):
         optimization: Any,
         attribution: Any,
         command: str | None,
+        *,
+        arguments_valid: bool = True,
     ) -> ToolResponse:
         from anolisa_tokenless import (
             ContentOrigin,
@@ -381,7 +384,8 @@ class TokenlessMiddleware(MiddlewareBase):
         # and failed results stay lossless-only, as in tokenless_agentscope.
         recovery = (
             RecoveryMethod.tool(RETRIEVE_TOOL)
-            if status is ToolResultStatus.SUCCESS
+            if arguments_valid
+            and status is ToolResultStatus.SUCCESS
             and optimization == OutputOptimization.NONE
             else RecoveryMethod()
         )

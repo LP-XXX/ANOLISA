@@ -290,6 +290,7 @@ class TokenlessMiddleware(MiddlewareBase):
                         OutputOptimization.NONE,
                         attribution,
                         None,
+                        arguments_valid=False,
                     )
                 else:
                     yield item
@@ -346,6 +347,8 @@ class TokenlessMiddleware(MiddlewareBase):
         optimization: OutputOptimization,
         attribution: Attribution,
         command: str | None,
+        *,
+        arguments_valid: bool = True,
     ) -> ToolResponse:
         status = self._status(response.state)
         replacements: dict[int, TextBlock] = {}
@@ -366,7 +369,8 @@ class TokenlessMiddleware(MiddlewareBase):
                             replace_output=True,
                             recovery=(
                                 RecoveryMethod.tool(self.retrieve_tool_name)
-                                if status == ToolResultStatus.SUCCESS
+                                if arguments_valid
+                                and status == ToolResultStatus.SUCCESS
                                 and optimization == OutputOptimization.NONE
                                 else RecoveryMethod()
                             ),
