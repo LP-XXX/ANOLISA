@@ -26,6 +26,10 @@ import os
 import re
 import statistics as st
 
+from analyze_runs import ACTIVATION_FAILURE_MARKERS
+
+EXCLUSION_NOTICE = "token-report instance exclusions (per-turn vs aggregate mismatch):"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 L4 = os.path.normpath(os.path.join(HERE, "..", ".."))
 
@@ -58,19 +62,38 @@ def read_cell(runs, hdir, repeat, arm):
     if not os.path.exists(summary_path):
         return None
     completed, active = False, False
+    in_arm = failed = False
+    excluded = set()
     with open(summary_path, encoding="utf-8") as summary:
         for line in summary:
             start = re.search(r"sweep repeat=\d+ arms=([^ ]+)", line)
             if start:
                 active = arm in start.group(1).split(",")
                 if active:
-                    completed = False
+                    completed = in_arm = failed = False
+                    excluded.clear()
+            elif active and line.startswith("[sweep] --- arm "):
+                in_arm = line.split()[3:4] == [arm]
+                if in_arm:
+                    failed = False
+                    excluded.clear()
             elif active and "all arms produced evidence-backed results" in line:
                 completed = True
             elif active and (
                 bad := re.search(r"arms whose evidence did not hold:([^\n]*)", line)
             ):
-                completed = arm not in bad.group(1).split()
+                # Older sweeps flagged the whole arm for a per-instance
+                # mismatch. Be stricter than guard_clean: without a notice
+                # we cannot distinguish that case from an unlogged failure.
+                # A report left on disk may belong to an earlier attempt.
+                completed = arm not in bad.group(1).split() or (
+                    bool(excluded) and not failed
+                )
+            elif active and in_arm:
+                if any(marker in line for marker in ACTIVATION_FAILURE_MARKERS):
+                    failed = True
+                if line.removeprefix("[sweep]").lstrip().startswith(EXCLUSION_NOTICE):
+                    excluded.update(line.partition(EXCLUSION_NOTICE)[2].split())
     if not completed:
         return None
     base = f"{runs}/{hdir}/out/repeat-{repeat}/arm-{arm}"
@@ -83,7 +106,7 @@ def read_cell(runs, hdir, repeat, arm):
         res = json.load(open(f))
         iid = res["instance_id"]
         tok = inst.get(iid)
-        if not tok or tok.get("aggregate_agrees") is False:
+        if iid in excluded or not tok or tok.get("aggregate_agrees") is False:
             continue
         out[iid] = {
             "prompt_tokens": tok.get("prompt_tokens"),
