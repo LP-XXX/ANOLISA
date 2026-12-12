@@ -1,0 +1,15 @@
+name: Lane2 A10
+on:
+  push:
+    branches: [verify-lane2-A10-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          bash tests/test-detect-cli-overrides.sh
+          bash tests/test-detect-unset-home.sh
