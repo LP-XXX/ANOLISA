@@ -37,6 +37,8 @@ note_install_missing() { INSTALL_MISSING+=("$1"); }
 
 if [ -z "$HERMES_BIN" ]; then
     HERMES_BIN="$(command -v hermes 2>/dev/null || true)"
+elif [[ "$HERMES_BIN" != */* ]]; then
+    HERMES_BIN="$(type -P -- "$HERMES_BIN" 2>/dev/null || true)"
 fi
 
 line "${AGENT} detect"

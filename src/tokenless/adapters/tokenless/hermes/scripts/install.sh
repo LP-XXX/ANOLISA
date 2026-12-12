@@ -22,6 +22,8 @@ fi
 
 if [ -z "$HERMES_BIN" ]; then
     HERMES_BIN="$(command -v hermes 2>/dev/null || true)"
+elif [[ "$HERMES_BIN" != */* ]]; then
+    HERMES_BIN="$(type -P -- "$HERMES_BIN" 2>/dev/null || true)"
 fi
 
 if [ ! -f "$PLUGIN_SRC/plugin.yaml" ] || [ ! -f "$PLUGIN_SRC/__init__.py" ]; then

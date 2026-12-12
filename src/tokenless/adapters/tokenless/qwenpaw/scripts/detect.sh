@@ -121,6 +121,8 @@ note_install_missing() { INSTALL_MISSING+=("$1"); }
 
 if [ -z "$QWENPAW_BIN" ]; then
     QWENPAW_BIN="$(command -v qwenpaw 2>/dev/null || true)"
+elif [[ "$QWENPAW_BIN" != */* ]]; then
+    QWENPAW_BIN="$(type -P -- "$QWENPAW_BIN" 2>/dev/null || true)"
 fi
 
 line "${AGENT} detect"

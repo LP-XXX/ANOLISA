@@ -246,6 +246,7 @@ test-hooks: test-hook-scripts
 # workflow edit and no new setup.
 test-detect-scripts:
 	@echo "==> Testing tokenless adapter detectors (no external dependencies)..."
+	bash tests/test-python-cli-overrides.sh
 	bash tests/test-detect-unset-home.sh
 
 test-claude-code-detect:
