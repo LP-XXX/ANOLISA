@@ -1,0 +1,26 @@
+name: Lane1 A01
+on:
+  push:
+    branches: [ci-lane1-a01-4]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - working-directory: src/agent-sec-core/v2
+        run: |
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=sudo
+          export CARGO_PROFILE_TEST_DEBUG=0
+          git restore --source=HEAD^ -- crates/asc-capability-skill-sec/src
+          if cargo test --locked -p asc-cli --test skill_sec cli_runs_full > /tmp/red 2>&1; then exit 1; fi
+          tail -30 /tmp/red
+          grep -q 'No such file or directory' /tmp/red
+          git restore -- crates/asc-capability-skill-sec/src
+          cargo fmt -p asc-capability-skill-sec -p asc-cli -- --check
+          cargo test --locked -p asc-cli --test skill_sec
+          cargo test --locked -p asc-capability-skill-sec
