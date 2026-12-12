@@ -61,6 +61,38 @@ def hook_payload(request: dict, cwd: Path) -> dict:
     }
 
 
+def validate_rewrite(command: str, original: str) -> None:
+    """Check the fixed benchmark commands without executing shell output."""
+    words = shlex.split(command)
+    # Each git/ls segment gets its own launcher and attribution variables.
+    # The legacy grep case can leave pipeline stages native.
+    for part in re.split(r" (&&|\|) ", original):
+        if part in ("&&", "|"):
+            if words[:1] != [part]:
+                raise ValueError("rewrite changed the command separator")
+            words.pop(0)
+            continue
+        payload = part.split()
+        native_stage = payload[0] in ("cat", "grep") and words[:1] == payload[:1]
+        if not native_stage:
+            if words[:1] == ["env"]:
+                words.pop(0)
+            while words and re.match(r"^[A-Za-z_][A-Za-z_0-9]*=", words[0]):
+                words.pop(0)
+            launcher = Path(words.pop(0)).name if words else ""
+            if launcher == "tokenless" and words[:1] == ["rtk"]:
+                words.pop(0)
+            elif launcher != "rtk":
+                raise ValueError("rewrite missing RTK launcher")
+            if payload[0] == "cat":
+                payload[0] = "read"
+        if words[: len(payload)] != payload:
+            raise ValueError("rewrite changed the requested command")
+        del words[: len(payload)]
+    if words:
+        raise ValueError("rewrite added unexpected arguments")
+
+
 def validate_response(layer: str, raw: str, request: dict, expected: str) -> str:
     """Reject fail-open hooks and protocol errors masquerading as fast rewrites."""
     value = json.loads(raw)
@@ -95,12 +127,7 @@ def validate_response(layer: str, raw: str, request: dict, expected: str) -> str
     if not isinstance(command, str):
         raise ValueError("command is not a string")
     if expected == "replace_arguments":
-        if (
-            not command
-            or command == original["command"]
-            or not any(Path(token).name == "rtk" for token in shlex.split(command))
-        ):
-            raise ValueError("rewrite was not applied")
+        validate_rewrite(command, original["command"])
     elif arguments != original:
         raise ValueError("passthrough changed the original arguments")
     return command
@@ -293,8 +320,7 @@ def benchmark(
                     )
                 if layer == "rtk_cli":
                     rewritten = result.stdout.strip()
-                    if not rewritten or rewritten == command:
-                        raise ValueError(f"{label}/{name}: RTK did not rewrite")
+                    validate_rewrite(rewritten, command)
                 else:
                     rewritten = validate_response(
                         layer, result.stdout, request, expected

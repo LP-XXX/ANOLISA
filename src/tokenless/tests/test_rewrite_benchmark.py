@@ -64,6 +64,38 @@ class RewriteBenchmarkTest(unittest.TestCase):
         self.arguments["command"] = "/legacy/bin/rtk git status"
         self.assertEqual(self.validate(), "/legacy/bin/rtk git status")
 
+    def test_rtk_must_launch_the_requested_command(self) -> None:
+        for command in (
+            "echo rtk",
+            "printf %s /example/rtk",
+            "env X=1 echo rtk git status",
+            "rtk git diff",
+            "tokenless rtk git status && echo extra",
+        ):
+            self.arguments["command"] = command
+            with self.subTest(command=command), self.assertRaises(ValueError):
+                self.validate()
+
+    def test_compound_rewrite_preserves_both_commands(self) -> None:
+        self.request = bench.pre_tool_request(bench.CASES["compound"][0], "call-1")
+        first = "env X='a b' '/plugin dir/tokenless' rtk git status"
+        command = first + " && Y=1 '/legacy dir/rtk' ls -la ."
+        self.arguments["command"] = command
+        self.assertEqual(self.validate(), command)
+        for tail in ("", " || rtk ls -la .", " && echo rtk", " && rtk ls -la /"):
+            self.arguments["command"] = first + tail
+            with self.subTest(tail=tail), self.assertRaises(ValueError):
+                self.validate()
+
+    def test_legacy_grep_pipeline_keeps_its_input(self) -> None:
+        self.request = bench.pre_tool_request(bench.CASES["native_grep"][0], "call-1")
+        prefix = "rtk git status && rtk ls -la /tmp && cat package.json | "
+        self.arguments["command"] = prefix + "rtk grep version"
+        self.assertEqual(self.validate(), self.arguments["command"])
+        self.arguments["command"] = prefix + "echo rtk"
+        with self.assertRaises(ValueError):
+            self.validate()
+
     def test_version_contract_preserves_grep_policy_change(self) -> None:
         legacy, old_actions = bench.version_contract(Path("/old"), "tokenless 0.9.1")
         current, new_actions = bench.version_contract(Path("/new"), "tokenless 0.9.4")
@@ -197,7 +229,7 @@ class RewriteBenchmarkTest(unittest.TestCase):
                 if args[-1] == "--version":
                     output = "rtk 0.49.0" if "rtk" in args else "tokenless 0.9.4"
                 elif "rtk" in args:
-                    output = "rtk git status"
+                    output = cli_output
                 else:
                     # Core emits canonical paths even if its input used a symlink.
                     plugin = Path(env["QODER_PLUGIN_ROOT"])
@@ -237,6 +269,10 @@ class RewriteBenchmarkTest(unittest.TestCase):
                 patch.object(bench, "CASES", {"git": bench.CASES["git"]}),
                 patch.object(bench, "run_process", side_effect=respond),
             ):
+                cli_output = "echo rtk"
+                with self.assertRaisesRegex(ValueError, "rewrite"):
+                    bench.benchmark(variants, root, samples=1, warmup=0, seed=1)
+                cli_output = "rtk git status"
                 report = bench.benchmark(variants, root, samples=1, warmup=0, seed=1)
             self.assertEqual(set(observed), set(variants))
             self.assertEqual(len(set(observed.values())), 2)
