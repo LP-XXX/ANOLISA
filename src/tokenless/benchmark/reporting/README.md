@@ -97,6 +97,12 @@ Official repair tests retain their FAIL_TO_PASS/PASS_TO_PASS meaning. A passed
 patch does not prove compression was active, and the reader does not invent L4
 semantic retention, compression savings, cloud prices or total billing.
 
+L4 proxy captures count matched tool results without extractable text on
+one or both sides in `incomparable_tool_results` before deduplication and
+sampling. Empty strings are comparable. These pairs count as neither changed
+nor unpaired. Older captures and stats exports omit this count, so reports
+leave it out.
+
 ## Privacy and verification
 
 The reader never includes original text, raw model answers, host directories,
