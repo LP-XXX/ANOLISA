@@ -1,0 +1,16 @@
+name: ci-suggest3-1212b
+on:
+  push:
+    branches: [ci-suggest3-1212b]
+permissions:
+  contents: read
+jobs:
+  pr12373:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f1446df2491e8a118bbacb7f3d475a7e0c292336
+      - working-directory: src/tokenless
+        run: |
+          python3 -m unittest discover -s tests -p test_rewrite_benchmark.py
