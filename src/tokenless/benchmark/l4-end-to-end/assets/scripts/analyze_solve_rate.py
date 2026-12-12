@@ -30,29 +30,29 @@ L4 = os.path.normpath(os.path.join(HERE, "..", ".."))
 
 
 def selected_tasks(run_dir):
-    finished = None
-    for path in (
-        os.path.join(os.path.dirname(run_dir), "selection.json"),
-        os.path.join(run_dir, "run_metadata.json"),
-    ):
-        if os.path.isfile(path):
+    selection = os.path.join(os.path.dirname(run_dir), "selection.json")
+    for path in (selection, os.path.join(run_dir, "run_metadata.json")):
+        if not os.path.isfile(path):
+            continue
+        try:
             with open(path, encoding="utf-8") as selection_file:
                 evidence = json.load(selection_file)
-            if finished is None:
-                # The sweep's selection describes its current attempt. Only fall
-                # back to the runner's end time in a metadata-only collection.
-                finished = (
-                    evidence.get("attempt_complete") is True
-                    if os.path.basename(path) == "selection.json"
-                    else bool(evidence.get("ended_at"))
-                )
-            ids = evidence.get("instance_ids")
-            if (
-                isinstance(ids, list)
-                and ids
-                and all(isinstance(iid, str) and iid for iid in ids)
-            ):
-                return set(ids), finished
+        except ValueError:
+            raise SystemExit(f"invalid selected tasks: {path}") from None
+        ids = evidence.get("instance_ids") if isinstance(evidence, dict) else None
+        if (
+            not isinstance(ids, list)
+            or not ids
+            or not all(isinstance(iid, str) and iid for iid in ids)
+            or len(set(ids)) != len(ids)
+        ):
+            raise SystemExit(f"invalid selected tasks: {path}")
+        finished = (
+            evidence.get("attempt_complete") is True
+            if path == selection
+            else bool(evidence.get("ended_at"))
+        )
+        return set(ids), finished
     return None, False
 
 

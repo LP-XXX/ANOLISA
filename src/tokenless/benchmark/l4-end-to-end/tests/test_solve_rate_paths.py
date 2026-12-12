@@ -211,3 +211,27 @@ def test_metadata_only_shard_reports_invalid_predictions(
     assert result.returncode == 1
     assert result.stderr.strip() == f"invalid predictions document: {predictions}"
     assert not output.exists()
+
+
+@pytest.mark.parametrize("ids", [["a", None], [], ["a", "a"], None])
+def test_invalid_selection_blocks_stale_metadata(tmp_path: Path, ids: object) -> None:
+    arm = tmp_path / "host1/out/repeat-1/arm-a"
+    write_json(arm / "selection.json", {"instance_ids": ids})
+    write_json(arm / "run/run_metadata.json", {"instance_ids": ["old"]})
+    output = tmp_path / "solve_rate.json"
+
+    result = subprocess.run(
+        [
+            sys.executable, "-X", "utf8", str(SOLVE_RATE),
+            "--evals", str(tmp_path), "--out", str(output),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=15,
+    )
+
+    assert result.returncode == 1
+    assert "invalid selected tasks" in result.stderr
+    assert "selection.json" in result.stderr
+    assert not output.exists()
