@@ -1,0 +1,16 @@
+name: Lane1 A05
+on:
+  push:
+    branches: [ci-lane1-a05]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install pytest
+          python3 -m pytest -q src/agentsight/scripts/benchmark/tests/test_batch*.py
