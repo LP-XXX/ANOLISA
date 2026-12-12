@@ -1,0 +1,20 @@
+name: lane1-E05-health
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: db849063a21379b9a7b815beda10a00493e18b33
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cd src/agentsight/dashboard
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run test:agent-health-notifier
