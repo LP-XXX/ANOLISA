@@ -1,0 +1,38 @@
+name: Review A01 2
+on:
+  push:
+    branches: [ci-review30-a01-1212-r2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.93.0
+        with:
+          components: rustfmt, clippy
+      - working-directory: src/agent-sec-core/v2
+        run: |
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=sudo
+          export CARGO_PROFILE_TEST_DEBUG=0
+          f=crates/asc-capability-skill-sec/src/executor.rs
+          git show HEAD^:src/agent-sec-core/v2/$f | sed '/^#\[cfg(test)\]/,$d' > /tmp/original
+          sed -n '/^#\[cfg(test)\]/,$p' "$f" >> /tmp/original
+          cp /tmp/original "$f"
+          if cargo test --locked -p asc-capability-skill-sec --lib executor::tests::analyze_ >/tmp/previous 2>&1; then exit 1; fi
+          tail -36 /tmp/previous
+          grep -q 'analyze_preserves_execution_errors_for_lost_roots .*FAILED' /tmp/previous
+          grep -q 'analyze_distinguishes_a_link_from_a_regular_file .*FAILED' /tmp/previous
+          git restore --source=HEAD^^ -- crates/asc-capability-skill-sec/src
+          if cargo test --locked -p asc-cli --test skill_sec cli_runs_full > /tmp/red 2>&1; then exit 1; fi
+          tail -30 /tmp/red
+          grep -q 'No such file or directory' /tmp/red
+          git restore -- crates/asc-capability-skill-sec/src
+          cargo test --locked -p asc-cli --test skill_sec
+          cargo test --locked -p asc-capability-skill-sec
+          cargo fmt -p asc-capability-skill-sec -p asc-cli -- --check
+          cargo clippy --locked --no-deps -p asc-capability-skill-sec -p asc-cli --all-targets -- -D warnings
