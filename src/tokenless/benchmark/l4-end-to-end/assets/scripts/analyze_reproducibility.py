@@ -81,6 +81,9 @@ def read_cell(runs, hdir, repeat, arm):
     out = {}
     for f in glob.glob(f"{glob.escape(base)}/run/results/*.json"):
         res = json.load(open(f))
+        for field in ("success", "patch_produced"):
+            if field in res and not isinstance(res[field], bool):
+                raise SystemExit(f"{f}: {field} must be a JSON boolean")
         iid = res["instance_id"]
         tok = inst.get(iid)
         if not tok or tok.get("aggregate_agrees") is False:

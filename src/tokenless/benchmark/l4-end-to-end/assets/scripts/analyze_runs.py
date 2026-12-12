@@ -96,6 +96,9 @@ def load_arm(runs, hosts_map, host, arm):
     res = {}
     for f in glob_under(d, "run/results/*.json"):
         o = json.load(open(f))
+        for field in ("success", "patch_produced"):
+            if field in o and not isinstance(o[field], bool):
+                raise SystemExit(f"{f}: {field} must be a JSON boolean")
         res[o["instance_id"]] = o
     return rep, res
 
