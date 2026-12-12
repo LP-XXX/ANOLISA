@@ -1,0 +1,26 @@
+name: Lane1 C03
+on:
+  push:
+    branches: [ci-hunt4-l1-c03-1]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11.6', '3.12']
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach HEAD^
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest pydantic tiktoken
+      - run: make -C src/tokenless test-benchmark-l4 L4_TEST_PYTHON="$(command -v python)"
+      - if: matrix.python == '3.12'
+        run: make -C src/tokenless test-benchmark-reporting REPORT_TEST_PYTHON="$(command -v python)"
