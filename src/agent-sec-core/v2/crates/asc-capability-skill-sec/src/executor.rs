@@ -693,7 +693,23 @@ fn event_verdict(command: &SkillSecCommand, output: &Value) -> Option<&'static s
 fn analyze(root: &SkillRoot, deadline: Instant) -> Result<(Value, i64), SkillSecError> {
     // Analyze consumes the very descriptor authorization was evaluated on; a path swapped
     // between preparation and execution cannot redirect the read.
-    let directory = root.open_verified()?;
+    let directory = match root.open_verified() {
+        Ok(directory) => directory,
+        Err(error) => {
+            let SkillSecError::Io { ref source, .. } = error else {
+                return Err(error);
+            };
+            let (code, message) = match source.kind() {
+                std::io::ErrorKind::NotFound => ("root-not-found", "Skill root does not exist."),
+                std::io::ErrorKind::NotADirectory => {
+                    ("root-not-directory", "Skill root is not a directory.")
+                }
+                _ => return Err(error),
+            };
+            let result = crate::scanner::input_error(code, message);
+            return Ok((result.data, i64::from(result.exit_code)));
+        }
+    };
     root.revalidate(&directory, deadline)?;
     let result = crate::scanner::analyze_directory(&root.io_dir, directory.file, deadline)?;
     root.verify_mapping()?;
