@@ -17,17 +17,22 @@ def run_report(tmp_path, selection):
     )
 
 
-@pytest.mark.parametrize("selection", ["", "  ", "1,", "1,,2", "two"])
+@pytest.mark.parametrize("selection", ["", "  ", "1,", "1,,2", "two", "1_0", "１０", "+1", "-1"])
 def test_malformed_selection_preserves_report(tmp_path, selection):
     report = tmp_path / "report.json"
-    report.write_text("previous report\n")
+    previous = b"previous report\r\n"
+    report.write_bytes(previous)
     result = run_report(tmp_path, selection)
     assert result.returncode == 2
-    assert "--repeats" in result.stderr and "Traceback" not in result.stderr
-    assert report.read_text() == "previous report\n"
+    assert "error: --repeats must be a comma-separated list of ASCII decimal indices" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert report.read_bytes() == previous
 
 
-@pytest.mark.parametrize("selection,expected", [("1", [1]), ("1, 2", [1, 2])])
+@pytest.mark.parametrize(
+    "selection,expected",
+    [("1", [1]), ("1, 2", [1, 2]), ("1, 10", [1, 10]), (" 1 ", [1]), ("1,1", [1, 1])],
+)
 def test_valid_repeat_indices(tmp_path, selection, expected):
     result = run_report(tmp_path, selection)
     assert result.returncode == 0, result.stderr

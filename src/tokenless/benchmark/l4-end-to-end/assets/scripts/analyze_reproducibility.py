@@ -148,15 +148,18 @@ def main():
     ap.add_argument(
         "--repeats",
         default="1,2,3,4,5",
-        help="comma-separated repeat indices to compare",
+        help="comma-separated repeat indices in ASCII decimal digits",
     )
     ap.add_argument("-o", "--out", default=f"{L4}/reports/reproducibility.json")
     args = ap.parse_args()
 
+    indices = [index.strip() for index in args.repeats.split(",")]
+    if not all(re.fullmatch(r"[0-9]+", index) for index in indices):
+        ap.error("--repeats must be a comma-separated list of ASCII decimal indices")
     try:
-        repeats = [int(index) for index in args.repeats.split(",")]
+        repeats = [int(index) for index in indices]
     except ValueError:
-        ap.error("--repeats must be a comma-separated list of integer repeat indices")
+        ap.error("--repeats contains an index too long to convert")
     hosts_map = hosts(args.runs)
     # Arms actually on disk across the requested repeats, not a hardcoded a-d, so
     # a wider sweep is compared rather than silently trimmed.
