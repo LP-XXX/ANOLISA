@@ -1,0 +1,18 @@
+name: Verify e19
+on:
+  push:
+    branches: [ci-verify-lane4-e19]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install pytest
+          python -m pytest -q src/tokenless/benchmark/l4-end-to-end/tests/test_extract_tool_results_proxy_since.py
