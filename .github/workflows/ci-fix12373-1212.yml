@@ -1,0 +1,14 @@
+name: Review A18 Linux
+on:
+  push:
+    branches: [ci-fix12373-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          python3 -m unittest discover -s tests -p test_rewrite_benchmark.py -v
