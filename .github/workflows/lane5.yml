@@ -1,0 +1,21 @@
+name: Lane5 D03
+on:
+  push:
+    branches: [ci-hunt5-lane5-D03-r3]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach HEAD^
+      - run: sudo apt-get install -y rpm || (sudo apt-get update -qq && sudo apt-get install -y rpm)
+      - run: python3 src/tokenless/tests/test_rpm_split.py
+      - run: make --no-print-directory -C src/tokenless test-packaging
+      - if: failure()
+        run: bash -x src/tokenless/tests/test-system-install.sh
+
