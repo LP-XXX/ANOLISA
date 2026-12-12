@@ -1,0 +1,22 @@
+name: Review A16 1
+on:
+  push:
+    branches: [ci-review30-a16-1212-r1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: |
+          f=src/skillfs/docs/skills/skillfs-mount/scripts/skill_usage_from_chat_logs.py
+          git restore --source=HEAD^ -- "$f"
+          if python3 -m unittest discover -s src/skillfs/tests -p 'test_skill_usage*.py' -k bom > /tmp/red 2>&1; then exit 1; fi
+          tail -20 /tmp/red
+          grep 'FAIL: test_bom_after_leading_space' /tmp/red
+          git restore -- "$f"
+          python3 -m unittest discover -s src/skillfs/tests -p 'test_skill_usage*.py'

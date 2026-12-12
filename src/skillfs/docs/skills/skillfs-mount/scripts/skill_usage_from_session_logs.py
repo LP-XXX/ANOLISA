@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from codecs import BOM_UTF8
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -256,10 +257,12 @@ def analyze_session_file(session_file: Path) -> tuple[str, dict, dict]:
         # Decode each physical line separately so corrupt bytes cannot abort the file.
         with open(session_file, "rb") as f:
             for index, line in enumerate(f):
+                if index == 0 and line.startswith(BOM_UTF8):
+                    line = line[len(BOM_UTF8) :]
                 if not line.strip():
                     continue
                 try:
-                    data = json.loads(line.decode("utf-8-sig" if index == 0 else "utf-8"))
+                    data = json.loads(line.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     continue
 
