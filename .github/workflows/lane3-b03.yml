@@ -1,0 +1,22 @@
+name: Lane3 B03
+on:
+  push:
+    branches: [ci-lane3-b03-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/ws-ckpt/src/plugins/openclaw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci
+          npm run typecheck
+          npm test -- --coverage
