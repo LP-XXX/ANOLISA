@@ -1,0 +1,17 @@
+name: Lane6 A20
+on:
+  push:
+    branches: [ci-lane6-a20]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          bash packaging/build/setup-rtk.sh
+          cargo fmt -p tokenless-compressors -- --check
+          cargo test -p tokenless-compressors --test golden_test --test vcs_diff
+          cargo clippy -p tokenless-compressors --test golden_test -- -D warnings
