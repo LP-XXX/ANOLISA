@@ -99,9 +99,20 @@ def test_report_requires_unambiguous_fleet_slots(
     original = report.read_bytes()
 
     (runs / "host1-notes.txt").touch()
+    (runs / "host-archive").mkdir()
+    (runs / "host-notes").mkdir()
+    (runs / "host2backup").mkdir()
     result = subprocess.run(command, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
     assert report.read_bytes() == original
+
+    if script != "analyze_solve_rate":
+        legacy = shutil.copytree(first, runs / "hostlegacy-[x]")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        assert result.returncode != 0
+        assert legacy.name in result.stderr and "host<N>" in result.stderr
+        assert report.read_bytes() == original
+        shutil.rmtree(legacy)
 
     shutil.copytree(first, runs / "host1-west")
     result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=15)

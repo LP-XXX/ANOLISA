@@ -58,13 +58,18 @@ def hosts(runs: str) -> dict[str, str]:
             continue
         name = os.path.basename(d)
         slot = name.split("-", 1)[0]
+        # Match the numbered slots used by the solve-rate report.
+        if not re.fullmatch(r"host[0-9]+", slot):
+            if glob.glob(f"{glob.escape(d)}/out/repeat-*/arm-*"):
+                raise SystemExit(f"run data in {name}: expected host<N>[-suffix] under {runs}")
+            continue
         if slot in out:
             raise SystemExit(
                 f"ambiguous fleet slot {slot}: {out[slot]} and {name}; select a single fleet collection"
             )
         out[slot] = name
     if not out:
-        raise SystemExit(f"no host* run trees under {runs}")
+        raise SystemExit(f"no numbered host<N>[-suffix] run trees under {runs}")
     return out
 
 
