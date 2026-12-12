@@ -1,0 +1,14 @@
+name: Lane6 A17
+on:
+  push:
+    branches: [ci-lane6-a17]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m pip install pytest
+          python -m pytest -q src/tokenless/benchmark/l4-end-to-end/tests/test_report_output_path.py
