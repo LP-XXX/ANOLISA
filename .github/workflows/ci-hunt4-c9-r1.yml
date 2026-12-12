@@ -1,0 +1,20 @@
+name: Hunt4 C9 r1
+on:
+  push:
+    branches: [ci-hunt4-c9-r1]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.6'
+      - run: |
+          python -S src/os-skills/tests/test_crawl_docs.py
+          python -m pip install pytest requests beautifulsoup4 markdownify==1.2.4
+          python -m pytest -q -rs src/os-skills/tests/test_crawl_docs*.py
