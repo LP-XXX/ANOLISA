@@ -373,9 +373,21 @@ def main() -> None:
                 parser.error(f"missing plugin resource: {root / name}")
         variants[label] = root
     cwd = resolve_argument_path(parser, args.cwd, "--cwd")
+    try:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        if args.output.is_dir():
+            parser.error(f"--output is a directory: {args.output}")
+    except OSError as error:
+        parser.error(f"cannot prepare --output {args.output}: {error}")
+
+    if not os.access(args.output.parent, os.W_OK | os.X_OK):
+        parser.error(f"--output parent is not writable: {args.output.parent}")
+
     report = benchmark(variants, cwd, args.samples, args.warmup, args.seed)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    try:
+        args.output.write_text(json.dumps(report, indent=2) + "\n")
+    except OSError as error:
+        raise SystemExit(f"cannot write --output {args.output}: {error}") from error
     print("variant\tcase/layer\tmedian_ms\tp90_ms")
     for label, variant in report["variants"].items():
         for name, result in variant["measurements"].items():

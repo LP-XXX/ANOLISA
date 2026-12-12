@@ -390,7 +390,7 @@ class BenchmarkVariantRootTest(unittest.TestCase):
         error = io.StringIO()
         with (
             patch.object(sys, "argv", argv),
-            patch.object(bench, "benchmark") as benchmark,
+            patch.object(bench, "benchmark", return_value={"variants": {}}) as benchmark,
             redirect_stderr(error),
             self.assertRaises(SystemExit) as raised,
         ):
@@ -399,6 +399,60 @@ class BenchmarkVariantRootTest(unittest.TestCase):
         self.assertIn(message, error.getvalue())
         benchmark.assert_not_called()
         self.assertFalse(self.report.exists())
+
+    def test_rejects_invalid_output_before_timing(self) -> None:
+        for output, message in (
+            (self.root, "--output is a directory"),
+            (self.root / "bin/tokenless/report.json", "cannot prepare --output"),
+        ):
+            with self.subTest(output=output):
+                self.assert_rejected_before_timing(
+                    [*self.argv(".")[:-1], str(output)], message
+                )
+
+    def test_denied_output_parent_before_timing(self) -> None:
+        with patch.object(os, "access", return_value=False):
+            self.assert_rejected_before_timing(self.argv("."), "--output parent is not writable")
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX directory permissions")
+    def test_read_only_output_parent_before_timing(self) -> None:
+        parent = self.root / "readonly"
+        parent.mkdir(mode=0o555)
+        self.addCleanup(parent.chmod, 0o755)
+        if os.access(parent, os.W_OK):
+            self.skipTest("process can write to read-only directories")
+        self.report = parent / "report.json"
+        self.assert_rejected_before_timing(self.argv("."), "--output parent is not writable")
+
+    def test_creates_nested_output(self) -> None:
+        self.report = self.root / "new" / "nested" / "report.json"
+
+        def fake_benchmark(*_args: object) -> dict:
+            self.assertTrue(self.report.parent.is_dir())
+            return {"variants": {}}
+
+        with (
+            patch.object(sys, "argv", self.argv(".")),
+            patch.object(bench, "benchmark", side_effect=fake_benchmark),
+            redirect_stdout(io.StringIO()),
+        ):
+            bench.main()
+        self.assertEqual(json.loads(self.report.read_text()), {"variants": {}})
+
+    def test_reports_late_output_failure(self) -> None:
+        error = io.StringIO()
+        with (
+            patch.object(sys, "argv", self.argv(".")),
+            patch.object(bench, "benchmark", return_value={"variants": {}}) as timing,
+            patch.object(Path, "write_text", side_effect=OSError("disk full")),
+            redirect_stderr(error),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            bench.main()
+        timing.assert_called_once()
+        self.assertIn("cannot write --output", str(raised.exception))
+        self.assertIn("disk full", str(raised.exception))
+        self.assertEqual(error.getvalue(), "")
 
     def test_rejects_unusable_roots_before_timing(self) -> None:
         for root, message in (
