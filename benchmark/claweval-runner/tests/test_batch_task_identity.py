@@ -151,8 +151,12 @@ def test_directory_aliases_do_not_bypass_identity_check(
 
 
 
-@pytest.mark.parametrize("failure", ["message", "future", "reset", "grade", "blank"])
-def test_worker_failures_keep_each_task_and_trial(tmp_path, monkeypatch, failure):
+@pytest.mark.parametrize(
+    "failure", ["message", "future", "reset", "grade", "blank", "convert", "inner_grade"]
+)
+def test_worker_failures_keep_each_task_and_trial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
     from ce_runner import sandbox_helpers
 
     first = _task(tmp_path, "first", "task_id: T001\ntask_name: First\n")
@@ -200,7 +204,17 @@ def test_worker_failures_keep_each_task_and_trial(tmp_path, monkeypatch, failure
     monkeypatch.setattr(batch_runner, "collect_env_snapshot", Mock(return_value={}))
     monkeypatch.setattr(batch_runner, "save_env_snapshot", Mock(return_value=None))
     grade = Mock(side_effect=TimeoutError("  " if failure == "blank" else ""))
-    monkeypatch.setattr(batch_runner, "convert_and_grade_sandbox", grade)
+    if failure in ("convert", "inner_grade"):
+        # Exercise the real wrapper, which returns errors before the future sees them.
+        convert = Mock(return_value=True)
+        if failure == "convert":
+            convert.side_effect = TimeoutError("  ")
+        monkeypatch.setattr("ce_runner.pipeline.phase_convert", convert)
+        monkeypatch.setattr("ce_runner.pipeline.archive_session_alongside_trace", Mock(return_value=""))
+        monkeypatch.setattr("ce_runner.pipeline.phase_grade", grade)
+    else:
+        monkeypatch.setattr(batch_runner, "convert_and_grade_sandbox", grade)
+    monkeypatch.setattr(batch_runner, "atexit", Mock())
     for name in (
         "require_valid_config", "ensure_user_session_persistent", "stop_gateway",
         "cleanup_mock_services", "kill_mcp_bridges", "cleanup_parallel_workers",
@@ -226,7 +240,7 @@ def test_worker_failures_keep_each_task_and_trial(tmp_path, monkeypatch, failure
         assert [trial["trial"] for trial in result["trials"]] == [1, 2]
         expected = f"unable to open {directory}" if failure == "message" else "TimeoutError"
         assert {trial["error"] for trial in result["trials"]} == {expected}
-    assert grade.call_count == (4 if failure in ("grade", "blank") else 0)
+    assert grade.call_count == (4 if failure in ("grade", "blank", "inner_grade") else 0)
 
     summary = json.loads((traces / "batch_summary.json").read_text(encoding="utf-8"))
     assert summary["tasks"] == 2
