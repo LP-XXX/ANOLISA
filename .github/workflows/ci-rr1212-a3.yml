@@ -1,0 +1,14 @@
+name: Review A3 Linux
+on:
+  push:
+    branches: [ci-rr1212-a3]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src/tokenless
+          python3 tests/test_compress_response_hook.py
