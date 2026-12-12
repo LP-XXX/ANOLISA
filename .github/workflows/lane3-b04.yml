@@ -1,0 +1,19 @@
+name: Lane3 B04
+on:
+  push:
+    branches: [ci-lane3-b04-1212]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - working-directory: benchmark/claweval-runner
+        run: |
+          python -m pip install pytest pyyaml httpx requests docker openai fastapi mcp pypdf trafilatura
+          PYTHONPATH=src:scripts python -m pytest --noconftest -q tests/test_batch_task_identity.py tests/test_batch_aggregation.py tests/test_grading_failures.py
