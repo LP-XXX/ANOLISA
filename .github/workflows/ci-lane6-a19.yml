@@ -1,0 +1,14 @@
+name: Lane6 A19
+on:
+  push:
+    branches: [ci-lane6-a19]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m pip install pytest
+          python -m pytest -q src/tokenless/benchmark/l4-end-to-end/tests/test_review_regressions.py -k run_integrity
