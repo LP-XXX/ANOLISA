@@ -52,7 +52,7 @@ def get_workspace_from_session(session_file: Path) -> str | None:
         with open(session_file, "rb") as f:
             first_line = f.readline()
             if first_line.strip():
-                data = json.loads(first_line.decode("utf-8"))
+                data = json.loads(first_line.decode("utf-8-sig"))
                 cwd = data.get("cwd", "")
                 if isinstance(cwd, str) and cwd:
                     return cwd
@@ -255,11 +255,11 @@ def analyze_session_file(session_file: Path) -> tuple[str, dict, dict]:
     try:
         # Decode each physical line separately so corrupt bytes cannot abort the file.
         with open(session_file, "rb") as f:
-            for line in f:
+            for index, line in enumerate(f):
                 if not line.strip():
                     continue
                 try:
-                    data = json.loads(line.decode("utf-8"))
+                    data = json.loads(line.decode("utf-8-sig" if index == 0 else "utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     continue
 

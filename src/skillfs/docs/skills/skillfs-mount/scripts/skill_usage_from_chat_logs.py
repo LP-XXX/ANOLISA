@@ -30,12 +30,12 @@ def parse_function_calls(file_path):
     """Yield (tool_name, skill_name_or_None, timestamp) from a chat log."""
     # Decode each physical line separately so corrupt bytes cannot abort the file.
     with open(file_path, "rb") as f:
-        for line in f:
+        for index, line in enumerate(f):
             line = line.strip()
             if not line:
                 continue
             try:
-                obj = json.loads(line.decode("utf-8").strip())
+                obj = json.loads(line.decode("utf-8-sig" if index == 0 else "utf-8").strip())
             except (UnicodeDecodeError, json.JSONDecodeError):
                 continue
 
