@@ -1,0 +1,23 @@
+name: Lane5 D01
+on:
+  push:
+    branches: [ci-hunt5-lane5-D01]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach HEAD^
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/tokenless/plugins/selective-claw
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm test
+          npm run build
