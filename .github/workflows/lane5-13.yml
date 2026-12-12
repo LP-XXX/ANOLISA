@@ -1,0 +1,35 @@
+name: Lane5 A13
+on:
+  push:
+    branches: [ci-verify-lane5-a13]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt,clippy
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang llvm libbpf-dev libelf-dev elfutils libssl-dev zlib1g-dev pkg-config perl
+          mkdir -p src/agentsight/frontend-dist
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/agentsight
+      - working-directory: src/agentsight
+        env:
+          CARGO_PROFILE_TEST_DEBUG: '0'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          cargo fmt --all
+          git diff -- src/unified/completion_tests.rs
+          cargo test -p agentsight measure_shutdown_backlog -- --ignored --nocapture
+          cargo test -p agentsight unified::completion::tests
+          cargo clippy -p agentsight --all-targets -- -D warnings
