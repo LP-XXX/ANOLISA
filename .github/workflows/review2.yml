@@ -1,0 +1,22 @@
+name: Review 12479b Linux
+on:
+  push:
+    branches: [ci-review2-12479b]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 9bdb2362afcaee8cd30662bb24bc9f583fae30a6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get install -y rpm || (sudo apt-get update -qq && sudo apt-get install -y rpm)
+          python src/tokenless/tests/test_rpm_split.py
+          make --no-print-directory -C src/tokenless test-packaging
