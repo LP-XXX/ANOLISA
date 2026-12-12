@@ -124,20 +124,38 @@ def recovery_events(
 ) -> list[dict] | None:
     if session is None:
         return None
-    since = datetime.datetime.fromtimestamp(
-        since_ns / 1_000_000_000, datetime.timezone.utc
-    ).isoformat()
     try:
+        columns = connection.execute("PRAGMA table_info(retrieve_events)")
+        ns = "timestamp_ns" if any(row[1] == "timestamp_ns" for row in columns) else "NULL"
         records = connection.execute(
-            "SELECT hash, outcome, tool_use_id FROM retrieve_events WHERE session_id = ? AND timestamp >= ?",
-            (session, since),
+            f"SELECT hash, outcome, tool_use_id, timestamp, {ns} FROM retrieve_events "
+            f"WHERE session_id = ? AND ({ns} >= ? OR {ns} IS NULL)",
+            (session, since_ns),
         ).fetchall()
     except sqlite3.Error:
         return None
-    return [
-        {"key": key, "outcome": outcome, "call_id": call_id}
-        for key, outcome, call_id in records
-    ]
+    events = []
+    for key, outcome, call_id, stamp, recorded_ns in records:
+        if recorded_ns is None:
+            # Older databases only stored local RFC3339 text.
+            if not isinstance(stamp, str):
+                continue
+            try:
+                when = datetime.datetime.fromisoformat(stamp)
+            except ValueError:
+                continue
+            if when.tzinfo is None:
+                continue
+            delta = when - datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+            seconds = delta.days * 86400 + delta.seconds
+            fraction = re.search(r"[.,](\d+)", stamp)
+            nanos = int(fraction[1][:9].ljust(9, "0")) if fraction else 0
+            if seconds * 10**9 + nanos < since_ns:
+                continue
+        elif not isinstance(recorded_ns, int):
+            continue
+        events.append({"key": key, "outcome": outcome, "call_id": call_id})
+    return events
 
 
 def from_stats(
