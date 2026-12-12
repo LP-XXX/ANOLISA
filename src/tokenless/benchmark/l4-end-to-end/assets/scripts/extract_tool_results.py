@@ -35,6 +35,7 @@ import re
 import sqlite3
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
 INSTANCE = re.compile(
@@ -229,12 +230,18 @@ def pair_tool_results(
     return changed, len(original) - len(pairs)
 
 
+def _proxy_lines(path: Path) -> Iterator[str]:
+    # str.splitlines() also splits on Unicode separators inside JSON strings.
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        yield from stream
+
+
 def from_proxy_log(
     path: Path, since: datetime.datetime, arm: str, attribution: Attribution
 ) -> tuple[list[dict], int]:
     out = []
     unpaired = 0
-    for line in path.read_text(errors="replace").splitlines():
+    for line in _proxy_lines(path):
         try:
             entry = json.loads(line)
         except ValueError:
