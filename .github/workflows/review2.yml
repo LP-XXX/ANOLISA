@@ -1,0 +1,21 @@
+name: Review 12462 Linux
+on:
+  push:
+    branches: [ci-review2-12462]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach b225edda6da18a52a53897f5f0f7c44e194f30b8
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pytest pydantic tiktoken
+          make -C src/tokenless test-benchmark-l4 L4_TEST_PYTHON="$(command -v python)"
