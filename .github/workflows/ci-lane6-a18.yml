@@ -1,0 +1,13 @@
+name: Lane6 A18
+on:
+  push:
+    branches: [ci-lane6-a18]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m unittest discover -s src/tokenless/tests -p test_rewrite_benchmark.py
