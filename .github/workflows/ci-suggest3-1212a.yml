@@ -1,0 +1,59 @@
+name: ci-suggest3-1212a
+on:
+  push:
+    branches: [ci-suggest3-1212a]
+permissions:
+  contents: read
+jobs:
+  pr12375:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 532381a32e41eed16a4f8e177e980874f6a84136
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo fmt -p tokenless-compressors -- --check
+          cargo test -p tokenless-compressors --test golden_test --test vcs_diff
+          cargo clippy -p tokenless-compressors --test golden_test -- -D warnings
+  pr12362:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c4c8355ce5298a9e48c64fdb07657ca71fb5fecc
+      - working-directory: src/tokenless
+        run: |
+          python3 tests/test_compress_response_hook.py
+  pr12366:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 68e4c4830e3a1f55bc77acbd75fa7424134d547a
+      - working-directory: src/tokenless
+        run: |
+          make stamp-adapter-templates
+          bash tests/test-detect-cli-overrides.sh
+          bash tests/test-detect-unset-home.sh
+  pr12372:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d6b81ab34f415bd4a94ffc6e64dfb2f35d418462
+      - working-directory: src/tokenless
+        run: |
+          python3 -m pip install pytest pydantic tiktoken
+          make test-benchmark-l4 L4_TEST_PYTHON=python3
+  pr12462:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7359b3a467097779de32f31c15864821691154d7
+      - working-directory: src/tokenless
+        run: |
+          python3 -m pip install pytest pydantic tiktoken
+          make test-benchmark-l4 L4_TEST_PYTHON=python3
