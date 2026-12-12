@@ -294,7 +294,7 @@ def proxy(runs, hosts_map):
     """Wire-level savings from the comparison side's own per-request proxy log."""
     out = {}
     for arm in [a for a in ARMS if a in PROXY_ARMS]:
-        orig = opt = n = active = 0
+        orig = opt = n = active = measured = 0
         per_host = {}
         for host, hdir in hosts_map.items():
             jf = f"{runs}/{hdir}/logs/proxy_{arm}.repeat{REPEAT}.requests.jsonl"
@@ -309,11 +309,19 @@ def proxy(runs, hosts_map):
                     r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
+                if not isinstance(r, dict):
+                    continue
                 n += 1
-                ho += r.get("input_tokens_original") or 0
-                hp += r.get("input_tokens_optimized") or 0
-                if (r.get("tokens_saved") or 0) > 0:
+                saved = r.get("tokens_saved")
+                if type(saved) in (int, float) and saved > 0:
                     active += 1
+                # Both sums must describe exactly the same requests.
+                before = r.get("input_tokens_original")
+                after = r.get("input_tokens_optimized")
+                if type(before) is int and before >= 0 and type(after) is int and after >= 0:
+                    ho += before
+                    hp += after
+                    measured += 1
             orig += ho
             opt += hp
             per_host[host] = round((ho - hp) / ho * 100, 2) if ho else None
@@ -325,9 +333,10 @@ def proxy(runs, hosts_map):
         out[arm] = {
             "has_data": n > 0,
             "requests": n,
-            "orig_input_tokens": orig,
-            "optimized_input_tokens": opt,
-            "tokens_saved": (orig - opt) if orig else None,
+            "measured_requests": measured,
+            "orig_input_tokens": orig if measured else None,
+            "optimized_input_tokens": opt if measured else None,
+            "tokens_saved": (orig - opt) if measured else None,
             "wire_savings_pct": round((orig - opt) / orig * 100, 2) if orig else None,
             "requests_active_pct": round(active / n * 100, 1) if n else None,
             "wire_savings_pct_by_host": per_host,
