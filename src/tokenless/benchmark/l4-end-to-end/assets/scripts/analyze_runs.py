@@ -1013,12 +1013,20 @@ def report_date(runs, hosts_map):
             f"{runs}/{hdir}/out/repeat-{REPEAT}", "arm-*/run/run_metadata.json"
         ):
             try:
-                ended = json.load(open(mf)).get("ended_at")
-            except Exception:  # noqa: BLE001
+                with open(mf, encoding="utf-8") as metadata:
+                    ended = json.load(metadata).get("ended_at")
+                if not isinstance(ended, str):
+                    continue
+                instant = datetime.fromisoformat(ended.replace("Z", "+00:00"))
+                # Treat offset-free timestamps as UTC on every analysis host.
+                if instant.tzinfo is None:
+                    instant = instant.replace(tzinfo=timezone.utc)
+                instant = instant.astimezone(timezone.utc)
+            except (OSError, ValueError, AttributeError, OverflowError):
                 continue
-            if ended and (latest is None or ended > latest):
-                latest = ended
-    return latest[:10] if latest else datetime.now(timezone.utc).date().isoformat()
+            if latest is None or instant > latest:
+                latest = instant
+    return (latest or datetime.now(timezone.utc)).date().isoformat()
 
 
 def instance_count(runs, hosts_map):
