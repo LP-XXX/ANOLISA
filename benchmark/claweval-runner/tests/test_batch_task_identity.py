@@ -151,7 +151,10 @@ def test_directory_aliases_do_not_bypass_identity_check(
 
 
 
-def test_failed_execution_futures_keep_each_task_and_trial(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["message", "future", "reset", "grade", "blank"])
+def test_worker_failures_keep_each_task_and_trial(tmp_path, monkeypatch, failure):
+    from ce_runner import sandbox_helpers
+
     first = _task(tmp_path, "first", "task_id: T001\ntask_name: First\n")
     second = _task(tmp_path, "second", "task_id: T002\ntask_name: Second\n")
     traces = tmp_path / "traces"
@@ -165,7 +168,10 @@ def test_failed_execution_futures_keep_each_task_and_trial(tmp_path, monkeypatch
 
     def load_task_yaml(path):
         if threading.current_thread() is not threading.main_thread():
-            raise OSError(f"unable to open {Path(path).parent.name}")
+            if failure == "future":
+                raise TimeoutError()
+            if failure == "message":
+                raise OSError(f"unable to open {Path(path).parent.name}")
         return real_load(path)
 
     monkeypatch.setattr(batch_runner, "load_task_yaml", load_task_yaml)
@@ -173,7 +179,28 @@ def test_failed_execution_futures_keep_each_task_and_trial(tmp_path, monkeypatch
     monkeypatch.setattr(batch_runner, "check_gateway", lambda _: 18789)
     monkeypatch.setattr(batch_runner, "restart_gateway", lambda *_: True)
     monkeypatch.setattr(batch_runner, "find_missing_fixtures", lambda _: {})
-    monkeypatch.setattr(batch_runner, "setup_parallel_workers", lambda *a, **kw: {"task_slots": {}})
+    slots = {
+        str(path / "task.yaml"): dict(
+            task_id=tid, agent_id="fixture", port_offset=0, sandbox_host_port=0,
+            sandbox_runner=Mock(), task_def=SimpleNamespace(), sandbox_url="unused",
+        )
+        for path, tid in [(first, "T001"), (second, "T002")]
+    }
+    monkeypatch.setattr(batch_runner, "setup_parallel_workers", lambda *a, **kw: {"task_slots": slots})
+    monkeypatch.setattr(batch_runner, "start_mock_services_with_offset", Mock())
+    reset = Mock(side_effect=TimeoutError() if failure == "reset" else None)
+    monkeypatch.setattr(batch_runner, "reset_services_with_offset", reset)
+    monkeypatch.setattr("ce_runner._common._agent_sessions_dir", lambda _: str(tmp_path / "absent"))
+    monkeypatch.setattr(sandbox_helpers, "start_sandbox_container", Mock())
+    monkeypatch.setattr(sandbox_helpers, "stop_sandbox_container", Mock())
+    session = tmp_path / "fixture.jsonl"
+    session.write_text("{}")
+    monkeypatch.setattr(batch_runner, "run_agent", Mock(return_value=str(session)))
+    monkeypatch.setattr(batch_runner, "fetch_audit_data", Mock(return_value={}))
+    monkeypatch.setattr(batch_runner, "collect_env_snapshot", Mock(return_value={}))
+    monkeypatch.setattr(batch_runner, "save_env_snapshot", Mock(return_value=None))
+    grade = Mock(side_effect=TimeoutError("  " if failure == "blank" else ""))
+    monkeypatch.setattr(batch_runner, "convert_and_grade_sandbox", grade)
     for name in (
         "require_valid_config", "ensure_user_session_persistent", "stop_gateway",
         "cleanup_mock_services", "kill_mcp_bridges", "cleanup_parallel_workers",
@@ -197,7 +224,9 @@ def test_failed_execution_futures_keep_each_task_and_trial(tmp_path, monkeypatch
         result = by_id[task_id]
         assert result["task_name"] == directory.title()
         assert [trial["trial"] for trial in result["trials"]] == [1, 2]
-        assert {trial["error"] for trial in result["trials"]} == {f"unable to open {directory}"}
+        expected = f"unable to open {directory}" if failure == "message" else "TimeoutError"
+        assert {trial["error"] for trial in result["trials"]} == {expected}
+    assert grade.call_count == (4 if failure in ("grade", "blank") else 0)
 
     summary = json.loads((traces / "batch_summary.json").read_text(encoding="utf-8"))
     assert summary["tasks"] == 2
