@@ -277,6 +277,7 @@ def main():
     )
     fail_counter = collections.Counter()
     seen_cells = collections.Counter()
+    task_hosts = {}
     for r in reports:
         k = (r["repeat"], r["arm"])
         acc = by_repeat_arm[k]
@@ -285,6 +286,16 @@ def main():
             raise SystemExit(
                 "legacy evaluation has no selected-task denominator; only its submitted counts may be inspected"
             )
+        # These three outcomes partition the selection, including pending shards.
+        for outcome in ("resolved", "unresolved", "unscored"):
+            for iid in r[outcome]:
+                key = (*k, iid)
+                if key in task_hosts:
+                    raise SystemExit(
+                        f"overlapping task {iid!r} in repeat {k[0]} arm {k[1]}: "
+                        f"{task_hosts[key]} and {r['host']}"
+                    )
+                task_hosts[key] = r["host"]
         acc["selected"] += r["selected"]
         acc["resolved"] += len(r["resolved"])
         acc["unresolved"] += r["unresolved"]

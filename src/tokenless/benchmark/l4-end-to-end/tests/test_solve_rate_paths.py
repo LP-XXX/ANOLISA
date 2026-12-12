@@ -73,6 +73,45 @@ def solve_rate_cells(
     return report["per_repeat_arm"]
 
 
+@pytest.mark.parametrize("scored", [True, False])
+def test_reject_overlapping_shards(tmp_path: Path, scored: bool) -> None:
+    for host, other in (("host1", "b"), ("host2", "c")):
+        arm = tmp_path / host / "out/repeat-1/arm-a"
+        write_json(arm / "selection.json", {"instance_ids": ["a", other]})
+        if not scored and host == "host2":
+            continue
+        preds = arm / "run/preds.json"
+        write_json(preds, [{"instance_id": "a"}])
+        evaluation = tmp_path / host / "eval/repeat-1-arm-a"
+        write_json(
+            evaluation / "evaluate/model.run.json",
+            {"resolved_ids": ["a"], "submitted_instances": 1, "completed_instances": 1},
+        )
+        digest = hashlib.sha256(preds.read_bytes()).hexdigest()
+        (evaluation / ".eval-complete").write_text(f"{digest} run\n", encoding="utf-8")
+
+    output = tmp_path / "rates.json"
+    result = subprocess.run(
+        [sys.executable, str(SOLVE_RATE), "--evals", str(tmp_path), "--out", str(output)],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 1, result.stderr
+    assert "overlapping task 'a' in repeat 1 arm a: host1 and host2" in result.stderr
+    assert not output.exists()
+
+
+def test_task_can_recur_across_repeats_and_arms(tmp_path: Path) -> None:
+    for host, cell in (("host1", "1/arm-a"), ("host2", "1/arm-b"), ("host2", "2/arm-a")):
+        write_json(
+            tmp_path / host / f"out/repeat-{cell}/selection.json",
+            {"instance_ids": ["a"]},
+        )
+    cells = solve_rate_cells(tmp_path, str(tmp_path))
+    assert set(cells) == {"repeat1-arma", "repeat1-armb", "repeat2-arma"}
+
+
 def assert_target_cells(cells: dict[str, dict[str, object]]) -> None:
     assert set(cells) == {"repeat1-arma", "repeat1-armb"}
     scored = cells["repeat1-arma"]
