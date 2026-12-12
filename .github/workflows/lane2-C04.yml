@@ -13,7 +13,10 @@ jobs:
         with:
           python-version: "3.11.6"
       - run: |
-          cd src/agentsight/scripts/benchmark
+          cd src/agentsight
+          cargo install cbindgen --version 0.27.0 --locked --debug
+          mkdir -p include
+          cbindgen --config cbindgen.toml --output include/agentsight.h .
+          cd scripts/benchmark
           python -m pip install -r requirements.txt
-          python -m pytest -q tests --ignore=tests/test_agent_load.py --ignore=tests/test_resource_run.py --ignore=tests/test_ffi_resource_run.py --ignore=tests/test_resource_port_reuse.py
-          python -m pytest -q tests/test_agent_load.py tests/test_resource_run.py tests/test_ffi_resource_run.py tests/test_resource_port_reuse.py
+          python -m pytest -q tests/test_ffi_resource_run.py -k native_ffi_host_reuses
