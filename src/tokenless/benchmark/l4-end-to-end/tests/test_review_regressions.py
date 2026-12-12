@@ -42,7 +42,7 @@ def load_analysis(name: str = "analyze_runs") -> ModuleType:
 
 @pytest.mark.parametrize("refused", [True, False])
 def test_failed_report_is_not_an_instance_only_exclusion(
-    tmp_path: Path, refused: bool
+    tmp_path: Path, refused: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     analysis = load_analysis()
     analysis.ARMS = ["a", "b"]
@@ -92,6 +92,42 @@ def test_failed_report_is_not_an_instance_only_exclusion(
     pool = analysis.paired(str(tmp_path), {"host1": "host1"}, clean, "b", True)
     assert clean["host1"]["b"] == (0 if refused else 1)
     assert pool["n"] == (0 if refused else 1)
+
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    repro = load_analysis("analyze_reproducibility")
+    first = repro.read_cell(str(tmp_path), "host1", 1, "b")
+    if refused:
+        assert first is None
+    else:
+        assert set(first) == {"good"}
+    second = shutil.copytree(repeat, repeat.with_name("repeat-2"))
+    summary = second / "sweep-summary.txt"
+    text = summary.read_text(encoding="utf-8").replace("repeat=1", "repeat=2")
+    summary.write_text(text, encoding="utf-8")
+    output = tmp_path / "repro.json"
+    subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "analyze_reproducibility.py"),
+            "--runs",
+            str(tmp_path),
+            "--repeats",
+            "1,2",
+            "--out",
+            str(output),
+        ],
+        check=True,
+    )
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["by_arm"]["b"]["instances_compared"] == (0 if refused else 1)
+    assert report["repeats_present_by_arm_host"]["b"]["host1"] == (
+        [] if refused else [1, 2]
+    )
+    if not refused:
+        summary.write_text(
+            text.replace(notice, f"GUARD FAILED\n[sweep] {notice}"), encoding="utf-8"
+        )
+        assert repro.read_cell(str(tmp_path), "host1", 2, "b") is None
 
 
 def test_provisioned_tokenless_binary_is_rebuilt_incrementally(tmp_path: Path) -> None:
@@ -1212,8 +1248,9 @@ def test_headroom_clone_requires_an_explicit_revision(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("partial", ["b", "a,b"])
 def test_interrupted_sweep_revokes_previous_clean_verdict(
-    tmp_path: Path, partial: str
+    tmp_path: Path, partial: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
     analysis = load_analysis()
     analysis.ARMS = ["a", "b"]
     repeat = tmp_path / "host1" / "out" / "repeat-1"
@@ -1299,7 +1336,6 @@ def test_reproducibility_reads_literal_run_paths(
     assert set(report["by_arm"]) == {arm}
     assert report["by_arm"][arm]["instances_compared"] == 1
     assert report["by_arm"][arm]["instances_bit_identical_prompt_tokens"] == 1
-
 
 
 @pytest.mark.parametrize("broken", ["mismatch", "unreadable"])
