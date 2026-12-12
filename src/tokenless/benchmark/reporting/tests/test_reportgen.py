@@ -315,6 +315,44 @@ def test_duplicate_l3_lifecycle_identity_is_refused(tmp_path):
         l3(path)
 
 
+@pytest.mark.parametrize("scores", [(1, 0), (0, 1), (1, 1), (None, 1), (1, None), (None, None)])
+def test_l2_duplicate_retention(tmp_path, scores, capsys):
+    from reportgen.__main__ import main
+
+    paths = []
+    for index, score in enumerate(scores):
+        row = {
+            "sample_id": "s", "input": "private-payload", "output": "short",
+            "tokens_before": 12, "tokens_after": 6, "latency_s": 0.01,
+        }
+        if score is not None:
+            row.update(retention_passed=score, retention_total=1)
+        entry = {"side": "tokenless", "mode": "default", "category": "json", "row": row}
+        paths.append(save(tmp_path / f"round-{index}.json", {"rows": [entry]}))
+
+    out = tmp_path / "reports"
+    args = ["--l2", str(paths[0]), "--l2", str(paths[1]), "--out", str(out)]
+    if set(scores) == {0, 1}:
+        with pytest.raises(ReportError, match="retention"):
+            generate(parser().parse_args(args))
+        assert not out.exists()
+        out.mkdir()
+        targets = [out / name for name in ("tokenless-report_zh.md", "comparison-report_zh.md")]
+        for target in targets:
+            target.write_bytes(b"previous")
+        assert main(args) == 2
+        assert "private-payload" not in capsys.readouterr().err
+        assert all(target.read_bytes() == b"previous" for target in targets)
+    else:
+        merged, = combine(l2(paths[0]) + l2(paths[1]))
+        assert merged.latency_ms == [10, 10]
+        assert merged.facts == ((1, 1) if 1 in scores else None)
+        documents = generate(parser().parse_args(args))
+        assert len(documents) == 2
+        for text in documents.values():
+            assert ("| 1/1 |" in text) == (1 in scores)
+
+
 def test_l2_same_payload_with_distinct_commands_does_not_combine_latencies(tmp_path):
     path = data(tmp_path)["l2"]
     doc = json.loads(path.read_text())

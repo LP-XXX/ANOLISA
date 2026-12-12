@@ -136,6 +136,10 @@ def combine(rows):
             grouped[key] = deepcopy(row)
         else:
             existing = grouped[key]
+            if row.layer == "l2" and row.facts is not None:
+                if existing.facts is not None and existing.facts != row.facts:
+                    raise ReportError("Conflicting retention counts for the same L2 measurement")
+                existing.facts = row.facts
             existing.latency_ms.extend(row.latency_ms)
             existing.observations += row.observations
             existing.notes = list(dict.fromkeys([*existing.notes, *row.notes]))
