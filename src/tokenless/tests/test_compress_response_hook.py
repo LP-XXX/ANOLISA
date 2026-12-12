@@ -2080,6 +2080,34 @@ class TestShellEnvelopeUnwrap(unittest.TestCase):
 
 
 @unittest.skipIf(_needs_py39, "hook_utils requires Python 3.9+")
+class TestSerializedToolResponse(unittest.TestCase):
+    def test_error_wrappers_and_business_json(self) -> None:
+        adapters = os.path.join(os.path.dirname(__file__), "..", "adapters", "tokenless")
+        hooks = os.path.join(adapters, "common", "hooks")
+        sys.path[:0] = [adapters, hooks]
+        self.addCleanup(sys.path.remove, hooks)
+        self.addCleanup(sys.path.remove, adapters)
+        from unittest.mock import patch
+
+        import hook_dispatch
+
+        for host in ("codex", "copilot-shell", "cosh-ng", "unknown"):
+            adapter = hook_dispatch.load_adapter(host)
+            with patch.dict(os.environ, {"COSH_NG_VERSION": "0.21.0"}):
+                for key in ("llmContent", "returnDisplay"):
+                    with self.subTest(host=host, key=key):
+                        wrapper = {key: "busy", "isError": True}
+                        for raw in (wrapper, json.dumps(wrapper)):
+                            result = adapter.response({"tool_response": raw})
+                            self.assertEqual(result.status, "error")
+                            self.assertEqual(result.value, "busy")
+                            self.assertEqual(result.replace_output, host == "cosh-ng")
+                raw = json.dumps({"isError": True, "count": 3})
+                result = adapter.response({"tool_response": raw})
+                self.assertEqual(result.status, "success")
+                self.assertEqual(result.value, raw)
+
+
 class TestQwenWorkExitCode(unittest.TestCase):
     def setUp(self) -> None:
         adapters = os.path.join(os.path.dirname(__file__), "..", "adapters", "tokenless")

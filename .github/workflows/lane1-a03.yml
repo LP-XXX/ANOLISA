@@ -1,0 +1,19 @@
+name: Lane1 A03
+on:
+  push:
+    branches: [ci-lane1-a03]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - working-directory: src/tokenless
+        run: |
+          python3 tests/test_compress_response_hook.py TestSerializedToolResponse
+          python3 tests/test_host_adapter_isolation.py
+          python3 tests/test_compress_response_hook.py
