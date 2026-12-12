@@ -390,7 +390,7 @@ class BenchmarkVariantRootTest(unittest.TestCase):
         error = io.StringIO()
         with (
             patch.object(sys, "argv", argv),
-            patch.object(bench, "benchmark") as benchmark,
+            patch.object(bench, "benchmark", return_value={"variants": {}}) as benchmark,
             redirect_stderr(error),
             self.assertRaises(SystemExit) as raised,
         ):
@@ -399,6 +399,38 @@ class BenchmarkVariantRootTest(unittest.TestCase):
         self.assertIn(message, error.getvalue())
         benchmark.assert_not_called()
         self.assertFalse(self.report.exists())
+
+    def test_rejects_invalid_output_before_timing(self) -> None:
+        for output in (self.root, self.root / "bin/tokenless/report.json"):
+            with self.subTest(output=output):
+                self.assert_rejected_before_timing(
+                    [*self.argv(".")[:-1], str(output)], "--output"
+                )
+
+    def test_creates_nested_output(self) -> None:
+        self.report = self.root / "new" / "nested" / "report.json"
+        with (
+            patch.object(sys, "argv", self.argv(".")),
+            patch.object(bench, "benchmark", return_value={"variants": {}}),
+            redirect_stdout(io.StringIO()),
+        ):
+            bench.main()
+        self.assertEqual(json.loads(self.report.read_text()), {"variants": {}})
+
+    def test_reports_late_output_failure(self) -> None:
+        error = io.StringIO()
+        with (
+            patch.object(sys, "argv", self.argv(".")),
+            patch.object(bench, "benchmark", return_value={"variants": {}}) as timing,
+            patch.object(Path, "write_text", side_effect=OSError("disk full")),
+            redirect_stderr(error),
+            self.assertRaises(SystemExit) as raised,
+        ):
+            bench.main()
+        timing.assert_called_once()
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("--output", error.getvalue())
+        self.assertIn("disk full", error.getvalue())
 
     def test_rejects_unusable_roots_before_timing(self) -> None:
         for root, message in (
