@@ -1,0 +1,20 @@
+name: Review 12447 Linux
+on:
+  push:
+    branches: [ci-suggest-12447-cb334ed]
+permissions:
+  contents: read
+jobs:
+  l4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cb334edacd7ad99597f62bfd35b7c6521106e81a
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          git rev-parse HEAD
+          make -C src/tokenless test-selective-claw
