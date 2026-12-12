@@ -1,0 +1,18 @@
+name: lane1-E03-prompts
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a93f4cb051ce2f6f22ebbfaaa6b8474ae18ee101
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.6'
+      - run: |
+          python -m pip install pytest
+          python -m pytest -q src/tokenless/benchmark/l4-end-to-end/tests/test_review_regressions.py -k prompt_corpus
