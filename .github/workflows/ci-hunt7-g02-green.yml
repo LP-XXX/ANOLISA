@@ -1,0 +1,24 @@
+name: Hunt7 G02 green
+on:
+  push:
+    branches: [ci-hunt7-g02-green]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 4b5158d152de9fc3729aef8c2073ef06857cec2e
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/tokenless
+        run: |
+          bash tests/test-opencode-adapter-install.sh
