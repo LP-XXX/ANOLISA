@@ -1,0 +1,21 @@
+name: Hunt7 G19 red
+on:
+  push:
+    branches: [ci-hunt7-g19-red]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 157f66975bc9f8cc9c53920e48bd6d14d645b760
+      - working-directory: src/agentsight
+        run: |
+          cargo test --locked -p agentsight-trajectory-collector --lib codex
