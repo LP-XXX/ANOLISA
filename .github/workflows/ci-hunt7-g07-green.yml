@@ -1,0 +1,23 @@
+name: Hunt7 G07 green
+on:
+  push:
+    branches: [ci-hunt7-g07-green]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 052070b4758982d096ae94e1499474af5fd1a606
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-runtime --lib post_tool::content
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/tokenless/crates/tokenless-runtime/src/post_tool/content/html.rs src/tokenless/crates/tokenless-runtime/src/post_tool/content/tests.rs
