@@ -1,0 +1,23 @@
+name: Hunt7 G15 green3
+on:
+  push:
+    branches: [ci-hunt7-g15-green3]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 10d46ad1fc3cbb239e7aea05e5719b2997cb256e
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-compressors --lib json::tests
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/tokenless/crates/tokenless-compressors/src/json.rs src/tokenless/crates/tokenless-compressors/src/json/tests.rs
