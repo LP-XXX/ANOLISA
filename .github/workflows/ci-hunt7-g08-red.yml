@@ -1,0 +1,22 @@
+name: Hunt7 G08 red
+on:
+  push:
+    branches: [ci-hunt7-g08-red]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 692ad46234fd070841756f4e2f775e0feef1a259
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-runtime --lib post_tool
