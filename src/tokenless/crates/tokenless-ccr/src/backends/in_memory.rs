@@ -74,6 +74,9 @@ impl StashStore for InMemoryStore {
             .inner
             .lock()
             .map_err(|e| StashError::Backend(format!("in_memory mutex poisoned: {e}")))?;
+        if inner.capacity == 0 {
+            return Err(StashError::Backend("stash capacity is zero".into()));
+        }
         let now = Instant::now();
         let previous_generation = match inner.map.get(&key) {
             Some(e) if now.duration_since(e.inserted_at) < inner.ttl => Some(e.generation),
@@ -280,6 +283,13 @@ mod tests {
         let _ = store.stash("b").unwrap();
         std::thread::sleep(Duration::from_millis(30));
         assert_eq!(store.evict_expired().unwrap(), 2);
+        assert_eq!(store.len(), 0);
+    }
+
+    #[test]
+    fn zero_capacity_rejects_stash() {
+        let store = InMemoryStore::with_limits(Duration::from_secs(60), 0);
+        assert!(store.stash("payload").is_err());
         assert_eq!(store.len(), 0);
     }
 
