@@ -244,6 +244,10 @@ mod tests {
     fn plain_prints_of_local_files_qualify() {
         for command in [
             "cat page.html",
+            "cat ./-report.html",
+            "cat -- -report.html",
+            "cat -n -- '-my report.html'",
+            "cat -- --",
             "cat a.html b.html",
             "head -n 50 page.html",
             "tail -n +5 page.html",
@@ -268,6 +272,10 @@ mod tests {
             "",
             "cat",
             "cat -",
+            "cat -n",
+            "cat --",
+            "cat -- -",
+            "cat -- -report.html | grep div",
             "/bin/cat page.html",
             "LC_ALL=C cat page.html",
             "cat page.html | grep div",
