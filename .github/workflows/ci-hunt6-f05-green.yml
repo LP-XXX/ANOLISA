@@ -1,0 +1,22 @@
+name: Hunt6 05-green
+on:
+  push:
+    branches: [ci-hunt6-f05-green]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach fa1e6a664bba1462b65bd752133d11dd755707ac
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-runtime --lib file_read
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/tokenless/crates/tokenless-runtime/src/post_tool/file_read.rs
