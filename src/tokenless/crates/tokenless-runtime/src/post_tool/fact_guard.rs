@@ -585,6 +585,22 @@ mod tests {
     }
 
     #[test]
+    fn json_bom_does_not_hide_dropped_exceptions() {
+        let original = r#"{"msg":"RuntimeError: invalid config"}"#;
+        let marked = format!("\u{feff}{original}");
+        for input in [original, marked.as_str()] {
+            assert_eq!(
+                verify(input, r#"{"msg":"short"}"#),
+                Err(FactViolation::DiagnosticSignal)
+            );
+            assert_eq!(verify(input, original), Ok(()));
+            assert_eq!(verify(input, &marked), Ok(()));
+        }
+        assert!(parse_json_container(&format!("\u{feff}{marked}")).is_none());
+        assert!(parse_json_container("\u{feff}{broken").is_none());
+    }
+
+    #[test]
     fn json_string_leaf_strips_sgr_before_matching_exception_and_allows_lossless_toon() {
         let value = serde_json::json!([
             {"id": 0, "msg": "ok"},
