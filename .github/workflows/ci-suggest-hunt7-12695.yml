@@ -1,0 +1,24 @@
+name: Hunt7 review 12695
+on:
+  push:
+    branches: [ci-suggest-hunt7-12695]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 04389daf7f5143461344941c9526816b2d1f2f86
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/tokenless
+        run: |
+          bash tests/test-opencode-adapter-install.sh
+          bash tests/test-package-raw.sh
