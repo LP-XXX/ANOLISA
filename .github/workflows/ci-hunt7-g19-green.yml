@@ -1,0 +1,22 @@
+name: Hunt7 G19 green
+on:
+  push:
+    branches: [ci-hunt7-g19-green]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 031ed19c85d69733e2127d64da1d7ac3694304ca
+      - working-directory: src/agentsight
+        run: |
+          cargo test --locked -p agentsight-trajectory-collector --lib codex
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/agentsight/crates/agentsight-trajectory-collector/src/codex.rs
