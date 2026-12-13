@@ -4,8 +4,9 @@ set -euo pipefail
 
 AGENT="${ANOLISA_TARGET:-opencode}"
 COMPONENT="${ANOLISA_COMPONENT:-tokenless}"
-ADAPTER_DIR="${ANOLISA_ADAPTER_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
-PLUGIN_SOURCE="$ADAPTER_DIR/opencode/plugin.js"
+SCRIPT_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+source "$SCRIPT_ROOT/common/lifecycle-paths.sh"
+RAW_PLUGIN_SOURCE="${ANOLISA_ADAPTER_DIR:-$SCRIPT_ROOT}/opencode/plugin.js"
 
 OPENCODE_BIN="${OPENCODE_BIN:-}"
 if [ -z "$OPENCODE_BIN" ]; then
@@ -16,8 +17,8 @@ if [ -z "$OPENCODE_BIN" ] || { [ ! -x "$OPENCODE_BIN" ] && ! command -v "$OPENCO
     echo "[${COMPONENT}] ${AGENT}: opencode CLI not found" >&2
     exit 2
 fi
-if [ ! -f "$PLUGIN_SOURCE" ]; then
-    echo "[${COMPONENT}] ${AGENT}: plugin source missing: ${PLUGIN_SOURCE}" >&2
+if ! PLUGIN_SOURCE="$(tokenless_absolute_path "$RAW_PLUGIN_SOURCE")" || [ ! -f "$PLUGIN_SOURCE" ]; then
+    echo "[${COMPONENT}] ${AGENT}: plugin source missing: ${RAW_PLUGIN_SOURCE}" >&2
     exit 2
 fi
 
@@ -38,7 +39,7 @@ if [ -z "$CONFIG_HOME" ]; then
     exit 1
 fi
 PLUGIN_LINK="$CONFIG_HOME/plugins/tokenless.js"
-if [ -L "$PLUGIN_LINK" ] && [ "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ]; then
+if tokenless_link_points_to "$PLUGIN_LINK" "$PLUGIN_SOURCE"; then
     echo "[${COMPONENT}] ${AGENT}: ready (${VERSION})"
     exit 0
 fi

@@ -4,8 +4,9 @@ set -euo pipefail
 
 AGENT="${ANOLISA_TARGET:-opencode}"
 COMPONENT="${ANOLISA_COMPONENT:-tokenless}"
-ADAPTER_DIR="${ANOLISA_ADAPTER_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
-PLUGIN_SOURCE="$ADAPTER_DIR/opencode/plugin.js"
+SCRIPT_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+source "$SCRIPT_ROOT/common/lifecycle-paths.sh"
+RAW_PLUGIN_SOURCE="${ANOLISA_ADAPTER_DIR:-$SCRIPT_ROOT}/opencode/plugin.js"
 
 OPENCODE_BIN="${OPENCODE_BIN:-}"
 if [ -z "$OPENCODE_BIN" ]; then
@@ -15,32 +16,24 @@ if [ -z "$OPENCODE_BIN" ] || { [ ! -x "$OPENCODE_BIN" ] && ! command -v "$OPENCO
     echo "[${COMPONENT}] opencode CLI not found — skipping ${AGENT} plugin installation."
     exit 0
 fi
-if [ ! -f "$PLUGIN_SOURCE" ]; then
-    echo "[${COMPONENT}] ERROR: OpenCode plugin source not found: ${PLUGIN_SOURCE}" >&2
+if ! PLUGIN_SOURCE="$(tokenless_absolute_path "$RAW_PLUGIN_SOURCE")" || [ ! -f "$PLUGIN_SOURCE" ]; then
+    echo "[${COMPONENT}] ERROR: OpenCode plugin source not found: ${RAW_PLUGIN_SOURCE}" >&2
     exit 1
 fi
-case "$PLUGIN_SOURCE" in
-    /*) ;;
-    *) PLUGIN_SOURCE="$(pwd -P)/$PLUGIN_SOURCE" ;;
-esac
 
 CONFIG_HOME="${TOKENLESS_OPENCODE_CONFIG_DIR:-${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}}"
 PLUGIN_DIR="$CONFIG_HOME/plugins"
 PLUGIN_LINK="$PLUGIN_DIR/tokenless.js"
 
-is_managed_link() {
-    [ -L "$PLUGIN_LINK" ] && {
-        [ "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ] ||
-            [ "$(readlink "$PLUGIN_LINK")" = "$PLUGIN_SOURCE" ]
-    }
-}
-
 if [ -e "$PLUGIN_LINK" ] || [ -L "$PLUGIN_LINK" ]; then
-    if is_managed_link; then
+    if tokenless_link_points_to "$PLUGIN_LINK" "$PLUGIN_SOURCE"; then
         echo "[${COMPONENT}] ${AGENT} plugin already installed at ${PLUGIN_LINK}."
         exit 0
     fi
     echo "[${COMPONENT}] ERROR: refusing to replace unmanaged path: ${PLUGIN_LINK}" >&2
+    if [ -L "$PLUGIN_LINK" ]; then
+        echo "[${COMPONENT}] If this is a stale Tokenless link, run scripts/uninstall.sh first." >&2
+    fi
     exit 1
 fi
 
@@ -57,7 +50,7 @@ fi
 
 mkdir -p "$PLUGIN_DIR"
 ln -s "$PLUGIN_SOURCE" "$PLUGIN_LINK"
-if [ ! -L "$PLUGIN_LINK" ] || [ ! "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ]; then
+if ! tokenless_link_points_to "$PLUGIN_LINK" "$PLUGIN_SOURCE"; then
     echo "[${COMPONENT}] ERROR: failed to verify OpenCode plugin link: ${PLUGIN_LINK}" >&2
     exit 1
 fi

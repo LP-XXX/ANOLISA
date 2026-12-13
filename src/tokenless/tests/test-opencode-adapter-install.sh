@@ -16,9 +16,10 @@ FAKE_HOME="$SANDBOX/home"
 FAKE_BIN="$SANDBOX/bin"
 ADAPTER_DIR="$SANDBOX/adapter root"
 CONFIG_DIR="$SANDBOX/config root/opencode"
-mkdir -p "$FAKE_HOME" "$FAKE_BIN" "$ADAPTER_DIR/opencode/scripts"
+mkdir -p "$FAKE_HOME" "$FAKE_BIN" "$ADAPTER_DIR/opencode/scripts" "$ADAPTER_DIR/common"
 cp "$SOURCE_ADAPTER_DIR/opencode/plugin.js" "$ADAPTER_DIR/opencode/plugin.js"
 cp "$SOURCE_ADAPTER_DIR/opencode/scripts/"*.sh "$ADAPTER_DIR/opencode/scripts/"
+cp "$SOURCE_ADAPTER_DIR/common/lifecycle-paths.sh" "$ADAPTER_DIR/common/"
 
 cat > "$FAKE_BIN/opencode" <<'STUBEOF'
 #!/usr/bin/env bash
@@ -130,23 +131,67 @@ else
     fail "repeated OpenCode plugin uninstallation failed"
 fi
 
-if (
-    cd "$SANDBOX" || exit 1
-    export ANOLISA_ADAPTER_DIR="./adapter root"
-    bash "$INSTALL_SH" >/dev/null &&
-        [ "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ] &&
-        bash "$DETECT_SH" >/dev/null &&
-        bash "$INSTALL_SH" >/dev/null &&
-        bash "$UNINSTALL_SH" >/dev/null &&
-        [ ! -L "$PLUGIN_LINK" ]
-); then
-    pass "relative adapter source installs a usable link and supports the full lifecycle"
+mkdir -p "$SANDBOX/sibling"
+run_from() (
+    cd "$1" || exit 1
+    ANOLISA_ADAPTER_DIR="$2" bash "$3"
+)
+if run_from "$SANDBOX" "./adapter root" "$INSTALL_SH"; then
+    pass "relative adapter source installs"
 else
-    fail "relative adapter source did not install a usable OpenCode link"
+    fail "relative adapter source failed to install"
+fi
+physical_source="$(cd "$ADAPTER_DIR/opencode" && pwd -P)/plugin.js"
+if [ "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ] && [ "$(readlink "$PLUGIN_LINK")" = "$physical_source" ]; then
+    pass "relative install creates a usable link with a normalized target"
+else
+    fail "relative install did not create a usable normalized link"
+fi
+if run_from "$SANDBOX/sibling" "../adapter root" "$DETECT_SH"; then
+    pass "detect resolves the adapter from another working directory"
+else
+    fail "detect failed from another working directory"
+fi
+if run_from "$SANDBOX" "adapter root" "$INSTALL_SH"; then
+    pass "relative install is idempotent with a different spelling"
+else
+    fail "relative reinstall failed with a different spelling"
+fi
+if wrong_dir_output="$(run_from "$SANDBOX/sibling" "./adapter root" "$UNINSTALL_SH" 2>&1)"; then
+    fail "uninstall incorrectly reported success for an unresolved relative source"
+elif [[ "$wrong_dir_output" == *"absolute ANOLISA_ADAPTER_DIR"* ]] && [ -L "$PLUGIN_LINK" ]; then
+    pass "uninstall reports the wrong relative source and preserves the link"
+else
+    fail "uninstall failed without preserving the link or explaining recovery: $wrong_dir_output"
+fi
+if run_from "$SANDBOX/sibling" "../adapter root" "$UNINSTALL_SH"; then
+    pass "relative uninstall succeeds from another working directory"
+else
+    fail "relative uninstall failed from another working directory"
+fi
+if [ ! -L "$PLUGIN_LINK" ] && [ ! -e "$PLUGIN_LINK" ]; then
+    pass "relative uninstall from another working directory removes the link"
+else
+    fail "relative uninstall from another working directory left the link behind"
     rm -f "$PLUGIN_LINK"
 fi
 
 mkdir -p "$(dirname "$PLUGIN_LINK")"
+ln -s "./adapter root/opencode/plugin.js" "$PLUGIN_LINK"
+if stale_output="$(run_from "$SANDBOX" "./adapter root" "$INSTALL_SH" 2>&1)"; then
+    fail "installer accepted a dangling legacy relative link"
+elif [[ "$stale_output" == *"run scripts/uninstall.sh first"* ]]; then
+    pass "installer gives a recovery hint for a dangling legacy relative link"
+else
+    fail "installer failed without a legacy recovery hint: $stale_output"
+fi
+if run_from "$SANDBOX/sibling" "./adapter root" "$UNINSTALL_SH" && [ ! -L "$PLUGIN_LINK" ]; then
+    pass "uninstall recognizes and removes a dangling legacy relative link"
+else
+    fail "uninstall did not remove the dangling legacy relative link"
+    rm -f "$PLUGIN_LINK"
+fi
+
 printf '%s\n' 'export const ForeignPlugin = async () => ({})' > "$PLUGIN_LINK"
 foreign_before="$(cksum "$PLUGIN_LINK")"
 if bash "$INSTALL_SH" >/dev/null 2>&1; then
