@@ -20,10 +20,9 @@
  * Each platform package ships one native binary, bin/tokenless, which also
  * runs RTK commands as `tokenless rtk`.
  *
- * Exit codes: on a supported platform, a missing platform package or a
- * missing binary is a hard failure (non-zero exit) so `npm install` fails
- * loudly instead of leaving broken bin stubs behind. Unsupported platforms
- * are already rejected by the root package's os/cpu constraints.
+ * Exit codes: an unsupported platform/architecture pair, a missing platform
+ * package, or a missing binary is a hard failure (non-zero exit) so
+ * `npm install` reports why it could not install a native launcher.
  */
 
 import {
@@ -168,15 +167,18 @@ function foreignAdapterOwner(dest, destParent) {
 }
 
 function main() {
-  const key = `${platform()}-${arch()}`;
+  const os = platform();
+  const key = `${os}-${arch()}`;
   const pkgName = PLATFORM_MAP[key];
 
   if (!pkgName) {
-    console.warn(
-      `anolisa-tokenless: No prebuilt binary available for ${platform()}-${arch()}.`,
-    );
-    console.warn('You can build from source: https://github.com/alibaba/anolisa/tree/main/src/tokenless');
-    process.exit(0);
+    console.error(`anolisa-tokenless: No prebuilt binary available for ${key}.`);
+    if (os === 'win32') {
+      console.error('Use a supported x64 Node.js runtime or install Tokenless inside WSL2.');
+    } else {
+      console.error('Build from source: https://github.com/agentic-os-org/ANOLISA/tree/main/src/tokenless');
+    }
+    process.exit(1);
   }
 
   if (isMusl()) {
