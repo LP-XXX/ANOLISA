@@ -1,0 +1,23 @@
+name: Hunt7b review 12704
+on:
+  push:
+    branches: [ci-suggest-hunt7b-12704]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fd9e4b9f0c0750bc8d274340caca211d80fd3686
+          persist-credentials: false
+      - working-directory: src/tokenless
+        run: |
+          test "$(git rev-parse HEAD)" = "fd9e4b9f0c0750bc8d274340caca211d80fd3686"
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-runtime --lib post_tool
+          rustfmt --edition 2024 --config skip_children=true --check crates/tokenless-runtime/src/post_tool/fact_guard.rs crates/tokenless-runtime/src/post_tool/pipeline/tests.rs
