@@ -1,0 +1,25 @@
+name: Hunt7b review 12707
+on:
+  push:
+    branches: [ci-suggest-hunt7b-12707]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 554fcec8b729dc4849a7db88414c9e9317dde32b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: src/tokenless
+        run: |
+          test "$(git rev-parse HEAD)" = "554fcec8b729dc4849a7db88414c9e9317dde32b"
+          node --version
+          make test-raw-package test-npm-package
