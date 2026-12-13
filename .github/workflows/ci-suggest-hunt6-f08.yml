@@ -1,0 +1,22 @@
+name: Review 12684 stash contract
+on:
+  push:
+    branches: [ci-suggest-hunt6-f08]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach a6eeb00cf2fe2fb5636fccad20730d7e7f5ef333
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-ccr --lib
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/tokenless/crates/tokenless-ccr/src/store.rs src/tokenless/crates/tokenless-ccr/src/backends/in_memory.rs src/tokenless/crates/tokenless-ccr/src/backends/sqlite.rs src/tokenless/crates/tokenless-ccr/src/backends/sqlite/tests.rs
