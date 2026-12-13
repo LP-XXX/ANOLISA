@@ -139,7 +139,7 @@ fi
 grep -Fq 'does not match linux-arm64' "$TMP/mismatch.out"
 make_binaries linux-arm64
 
-for fixture in linux-x64:20 linux-x64:63 darwin-x64:8 darwin-x64:31; do
+for fixture in linux-x64:20 linux-x64:63 darwin-x64:3 darwin-x64:8 darwin-x64:31 win32-x64:20 win32-x64:63; do
     target="${fixture%:*}"
     length="${fixture#*:}"
     binary="$PREBUILT/$target/tokenless"
@@ -150,7 +150,12 @@ for fixture in linux-x64:20 linux-x64:63 darwin-x64:8 darwin-x64:31; do
         echo "ERROR: npm packer accepted a $length-byte $target binary header" >&2
         exit 1
     fi
-    grep -Fq 'header is truncated' "$TMP/truncated.out"
+    case "$fixture" in
+        darwin-x64:3) diagnostic='is not a thin 64-bit Mach-O binary' ;;
+        win32-x64:*) diagnostic='is not a PE binary' ;;
+        *) diagnostic='header is truncated' ;;
+    esac
+    grep -Fq "$diagnostic" "$TMP/truncated.out"
     cat "$TMP/full-binary" > "$binary"
 done
 
