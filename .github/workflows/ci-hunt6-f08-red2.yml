@@ -1,0 +1,21 @@
+name: Hunt6 08-red2
+on:
+  push:
+    branches: [ci-hunt6-f08-red2]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach c06e3172c14585074c751d0d59af8d50da9fadc2
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-ccr --lib
