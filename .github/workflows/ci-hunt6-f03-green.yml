@@ -1,0 +1,23 @@
+name: Hunt6 03-green
+on:
+  push:
+    branches: [ci-hunt6-f03-green]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 932335fdf46c01daa4203ee3d3eca3efd6c25b88
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/tokenless
+        run: |
+          python3 tests/test_qwencode_install.py
