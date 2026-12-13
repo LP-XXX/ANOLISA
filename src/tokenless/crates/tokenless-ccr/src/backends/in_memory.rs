@@ -69,7 +69,6 @@ impl Default for InMemoryStore {
 
 impl StashStore for InMemoryStore {
     fn stash(&self, payload: &str) -> Result<StashWrite, StashError> {
-        let key = compute_key(payload.as_bytes());
         let mut inner = self
             .inner
             .lock()
@@ -77,6 +76,10 @@ impl StashStore for InMemoryStore {
         if inner.capacity == 0 {
             return Err(StashError::Backend("stash capacity is zero".into()));
         }
+        if inner.ttl.is_zero() {
+            return Err(StashError::Backend("stash TTL is zero".into()));
+        }
+        let key = compute_key(payload.as_bytes());
         let now = Instant::now();
         let previous_generation = match inner.map.get(&key) {
             Some(e) if now.duration_since(e.inserted_at) < inner.ttl => Some(e.generation),
@@ -291,6 +294,15 @@ mod tests {
         let store = InMemoryStore::with_limits(Duration::from_secs(60), 0);
         assert!(store.stash("payload").is_err());
         assert_eq!(store.len(), 0);
+    }
+
+    #[test]
+    fn zero_ttl_rejects_stash_without_allocating_a_generation() {
+        let store = InMemoryStore::with_limits(Duration::ZERO, 1);
+        assert!(store.stash("payload").is_err());
+        let inner = store.inner.lock().unwrap();
+        assert!(inner.map.is_empty());
+        assert_eq!(inner.last_generation, 0);
     }
 
     #[test]

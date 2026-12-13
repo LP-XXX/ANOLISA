@@ -123,6 +123,15 @@ fn zero_capacity_rejects_stash_without_evicting_existing_rows() {
 }
 
 #[test]
+fn zero_ttl_rejects_refresh_without_changing_generation() {
+    let (store, dir) = tmp_store(60, 1);
+    let original = store.stash("a").unwrap();
+    let disabled = SqliteStore::with_limits(dir.path().join("stash.db"), 0, 1).unwrap();
+    assert!(disabled.stash("a").is_err());
+    assert!(store.delete(&original.key, original.generation).unwrap());
+}
+
+#[test]
 fn shorter_ttl_stash_cannot_return_an_evicted_key() {
     let (store, dir) = tmp_store(3600, 1);
     let key = store.stash("a").unwrap().key;
