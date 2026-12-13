@@ -1,0 +1,28 @@
+name: Hunt7 review 12699
+on:
+  push:
+    branches: [ci-suggest-hunt7-12699]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 94d573824de7b71b84c427f505aa5d5f5cd6c759
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - working-directory: src/tokenless
+        run: |
+          python3 tests/test_hermes_lifecycle.py
+          python3 tests/test_compress_response_hook.py
+          python3 tests/test_qwenwork_install.py
