@@ -1,0 +1,30 @@
+name: Hunt7 G12 red2
+on:
+  push:
+    branches: [ci-hunt7-g12-red2]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach ce674ec184f4dd521899a7852580692e6e152282
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/tokenless
+        run: |
+          set +e
+          make test-raw-package
+          raw_status=$?
+          make test-npm-package
+          npm_status=$?
+          echo Raw: $raw_status npm: $npm_status
+          test $raw_status -eq 0 && test $npm_status -eq 0
