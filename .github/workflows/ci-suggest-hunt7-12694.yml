@@ -1,0 +1,22 @@
+name: Hunt7 review 12694
+on:
+  push:
+    branches: [ci-suggest-hunt7-12694]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 871ef6c46e42c994e515f99d1b87b7d6b9f39f7c
+          persist-credentials: false
+      - working-directory: src/tokenless
+        run: |
+          bash packaging/build/setup-rtk.sh
+          cargo test --locked -p tokenless-schema
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/tokenless/crates/tokenless-schema/src/schema_compressor.rs src/tokenless/crates/tokenless-schema/src/schema_compressor/tests.rs src/tokenless/crates/tokenless-schema/tests/golden_test.rs
