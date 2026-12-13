@@ -141,6 +141,34 @@ mod tests {
     }
 
     #[test]
+    fn explicit_tool_role_keeps_the_real_user_query_current() {
+        let document = crate::token_breakdown::parse_chatml(concat!(
+            "<|im_start|>user\nfirst question<|im_end|>\n",
+            "<|im_start|>assistant\nfirst answer<|im_end|>\n",
+            "<|im_start|>user\ncurrent question<|im_end|>\n",
+            "<|im_start|>user\n<tool_response>legacy data</tool_response><|im_end|>\n",
+            "<|im_start|>tool\nexplicit data<|im_end|>",
+        ))
+        .unwrap();
+        let turns = classify_conversation(&document.blocks);
+        let kinds: Vec<_> = turns
+            .iter()
+            .map(|turn| (&turn.turn_type, turn.is_history))
+            .collect();
+        use ConversationTurnType::{AssistantText, ToolResponse, UserMessage};
+        assert_eq!(
+            kinds,
+            [
+                (&UserMessage, true),
+                (&AssistantText, true),
+                (&UserMessage, false),
+                (&ToolResponse, true),
+                (&ToolResponse, true),
+            ]
+        );
+    }
+
+    #[test]
     fn test_is_history_marking() {
         let blocks = vec![
             make_block("system", "sys"),
