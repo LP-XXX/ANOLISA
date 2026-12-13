@@ -1,0 +1,22 @@
+name: Hunt7 G17 green
+on:
+  push:
+    branches: [ci-hunt7-g17-green]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach a10ddc714e2874449ac3a230e461c4e30d04ad43
+      - working-directory: src/agentsight
+        run: |
+          cargo test --locked -p agentsight-trajectory-collector --test cline_ui_retry
+          cd ../.. && rustfmt --edition 2024 --config skip_children=true --check src/agentsight/crates/agentsight-trajectory-collector/src/cline.rs src/agentsight/crates/agentsight-trajectory-collector/tests/cline_ui_retry.rs
