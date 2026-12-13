@@ -1,0 +1,25 @@
+name: Hunt7 G18 green2
+on:
+  push:
+    branches: [ci-hunt7-g18-green2]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach bc41f6620afec21759b6d4094e50746bd8563be1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/agentsight/dashboard
+        run: |
+          npm ci
+          npm run test:token-savings-selection
