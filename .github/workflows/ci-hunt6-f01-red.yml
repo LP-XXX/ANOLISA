@@ -1,0 +1,23 @@
+name: Hunt6 01-red
+on:
+  push:
+    branches: [ci-hunt6-f01-red]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach 8febd69a662973f93aa013de4457901ec76cef5e
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: src/tokenless
+        run: |
+          make build-openclaw-plugin && node --test tests/test-openclaw-lifecycle-v2.mjs
