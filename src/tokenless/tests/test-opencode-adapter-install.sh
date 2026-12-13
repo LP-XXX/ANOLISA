@@ -130,6 +130,22 @@ else
     fail "repeated OpenCode plugin uninstallation failed"
 fi
 
+if (
+    cd "$SANDBOX" || exit 1
+    export ANOLISA_ADAPTER_DIR="./adapter root"
+    bash "$INSTALL_SH" >/dev/null &&
+        [ "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ] &&
+        bash "$DETECT_SH" >/dev/null &&
+        bash "$INSTALL_SH" >/dev/null &&
+        bash "$UNINSTALL_SH" >/dev/null &&
+        [ ! -L "$PLUGIN_LINK" ]
+); then
+    pass "relative adapter source installs a usable link and supports the full lifecycle"
+else
+    fail "relative adapter source did not install a usable OpenCode link"
+    rm -f "$PLUGIN_LINK"
+fi
+
 mkdir -p "$(dirname "$PLUGIN_LINK")"
 printf '%s\n' 'export const ForeignPlugin = async () => ({})' > "$PLUGIN_LINK"
 foreign_before="$(cksum "$PLUGIN_LINK")"
