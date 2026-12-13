@@ -19,6 +19,10 @@ if [ ! -f "$PLUGIN_SOURCE" ]; then
     echo "[${COMPONENT}] ERROR: OpenCode plugin source not found: ${PLUGIN_SOURCE}" >&2
     exit 1
 fi
+case "$PLUGIN_SOURCE" in
+    /*) ;;
+    *) PLUGIN_SOURCE="$(pwd -P)/$PLUGIN_SOURCE" ;;
+esac
 
 CONFIG_HOME="${TOKENLESS_OPENCODE_CONFIG_DIR:-${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}}"
 PLUGIN_DIR="$CONFIG_HOME/plugins"
@@ -53,7 +57,7 @@ fi
 
 mkdir -p "$PLUGIN_DIR"
 ln -s "$PLUGIN_SOURCE" "$PLUGIN_LINK"
-if ! is_managed_link; then
+if [ ! -L "$PLUGIN_LINK" ] || [ ! "$PLUGIN_LINK" -ef "$PLUGIN_SOURCE" ]; then
     echo "[${COMPONENT}] ERROR: failed to verify OpenCode plugin link: ${PLUGIN_LINK}" >&2
     exit 1
 fi
