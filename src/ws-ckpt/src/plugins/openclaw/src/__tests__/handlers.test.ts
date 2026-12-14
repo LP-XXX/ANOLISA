@@ -22,7 +22,9 @@ import {
 } from "../handlers.js";
 import { pluginState, UNAVAILABLE_MSG, takeRollbackWorkspaces } from "../state.js";
 import { CrontabManager } from "../cron.js";
+import { registerTools } from "../tool-registry.js";
 import type { BtrfsManager } from "../btrfs-manager.js";
+import type { OpenClawPluginApi } from "../../types-shim.js";
 
 const promisifiedMock = (execFile as any)[
   Symbol.for("nodejs.util.promisify.custom")
@@ -796,12 +798,24 @@ describe("handleConfig", () => {
     expect(promisifiedMock).not.toHaveBeenCalled();
   });
 
-  it.each(["7d", "24h", "1s", "5m", "2w", "7D"])("forwards retention duration %j", async (value) => {
+  it("rejects a numeric retention value from the registered config tool", async () => {
+    const registerTool = vi.fn<OpenClawPluginApi["registerTool"]>();
+    registerTools({ registerTool } as unknown as OpenClawPluginApi);
+    const tool = registerTool.mock.calls.find(([, options]) => options?.name === "ws-ckpt-config")?.[0];
+    if (typeof tool !== "object") throw new Error("Expected a registered ws-ckpt-config tool");
+
+    const result = await tool.execute("config-call", { action: "update", key: "maxSnapshotsDuration", value: 7 });
+    expect(result.details).toEqual({ status: "failed" });
+    expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("requires a duration unit") }]);
+    expect(promisifiedMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["7d", "24h", "1s", "5m", "2w", "7D", " 7d "])("forwards retention duration %j", async (value) => {
     promisifiedMock.mockResolvedValue({ stdout: "ok", stderr: "" });
     const r = await handleConfig("update", "maxSnapshotsDuration", value);
     expect(r.isError).toBe(false);
     expect(promisifiedMock.mock.calls[0][1]).toEqual([
-      "config", "-w", "/ws", "--format", "json", "--enable-auto-cleanup", "--auto-cleanup-keep", value,
+      "config", "-w", "/ws", "--format", "json", "--enable-auto-cleanup", "--auto-cleanup-keep", value.trim(),
     ]);
   });
 

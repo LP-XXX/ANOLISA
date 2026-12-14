@@ -472,8 +472,10 @@ export async function handleConfig(
         return { text: "maxSnapshotsDuration requires a value (e.g. \"7d\", \"24h\", or \"unset\" to restore inherit-global)", isError: true };
       }
 
+      const duration = String(value).trim();
+
       // unset = restore default (delete policy.toml) so admin's later global toggle wins.
-      if (value === "unset") {
+      if (duration === "unset") {
         const cmd = new CommandExecutor();
         const result = await cmd.config(undefined, { reset: true });
         if (result.exitCode !== 0) {
@@ -483,7 +485,7 @@ export async function handleConfig(
       }
 
       // The CLI interprets a unitless integer as a snapshot count.
-      if (/^\+?[0-9]+$/.test(value.trim())) {
+      if (/^\+?[0-9]+$/.test(duration)) {
         return {
           text: "maxSnapshotsDuration requires a duration unit (s/m/h/d/w), e.g. 7d. Use maxSnapshotsNum for a snapshot count.",
           isError: true,
@@ -491,11 +493,11 @@ export async function handleConfig(
       }
 
       const cmd = new CommandExecutor();
-      const result = await cmd.config(undefined, { enableAutoCleanup: true, autoCleanupKeep: value });
+      const result = await cmd.config(undefined, { enableAutoCleanup: true, autoCleanupKeep: duration });
       if (result.exitCode !== 0) {
         return { text: `Failed to configure workspace: ${result.stderr}`, isError: true };
       }
-      return { text: `Updated workspace policy for ${result.usedWorkspace}: maxSnapshotsDuration = ${value} (auto-cleanup enabled, keep ${value})`, isError: false };
+      return { text: `Updated workspace policy for ${result.usedWorkspace}: maxSnapshotsDuration = ${duration} (auto-cleanup enabled, keep ${duration})`, isError: false };
     }
 
     if (key === "autoCheckpoint") {
