@@ -1,0 +1,30 @@
+name: Tokenless detector rebase checks
+
+on:
+  push:
+    branches: [ci-fix12366-conflict-20261214]
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: src/tokenless
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c717938e5b725c7a89b36f2645103fffad165a3e
+          persist-credentials: false
+      - name: Run detector regressions
+        run: |
+          test "$(git rev-parse HEAD)" = c717938e5b725c7a89b36f2645103fffad165a3e
+          bash tests/test-detect-cli-overrides.sh
+          make test-detect-scripts test-claude-code-detect
+      - name: Repeat detector tests with stamped manifests
+        run: |
+          make stamp-adapter-templates
+          make test-detect-scripts test-claude-code-detect
