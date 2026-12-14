@@ -17,4 +17,4 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - run: npm test -- src/__tests__/handlers.test.ts src/__tests__/tool-registry.test.ts
+      - run: npm test -- --reporter=verbose src/__tests__/handlers.test.ts src/__tests__/tool-registry.test.ts
