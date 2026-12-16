@@ -159,6 +159,45 @@ describe("Assembler", () => {
     expect(tailMsgs[tailMsgs.length - 1].content).toContain("Turn 5");
   });
 
+  it("uses tool output in fallback previews within the summary budget", () => {
+    const messages: AgentMessage[] = [
+      { role: "toolResult", content: [{ type: "tool_result", output: "exit 17" }] },
+      { role: "user", content: "next" },
+    ];
+    const input = { messages, summaries: new Map(), tokenBudget: 100000, freshTailTurns: 1 };
+    const fallback = assembler.assemble(input);
+    expect(fallback.messages[0].content).toContain("Turn 1: [no summary] exit 17");
+    expect(fallback.messages[1]).toBe(messages[1]);
+
+    const summary = assembler.assemble({ ...input, summaries: new Map([[1, "Known summary"]]) });
+    expect(summary.messages[0].content).toContain("Turn 1: Known summary");
+    expect(summary.messages[0].content).not.toContain("exit 17");
+
+    const tighter = assembler.assemble({ ...input, tokenBudget: fallback.estimatedTokens - 1 });
+    expect(tighter.messages.map((message) => message.content).join(" ")).not.toContain("exit 17");
+    expect(tighter.messages.at(-1)).toBe(messages[1]);
+  });
+
+  it("previews mixed text and string tool output without serializing other blocks", () => {
+    const messages: AgentMessage[] = [
+      {
+        role: "toolResult",
+        content: [
+          { type: "text", text: "result" },
+          { type: "tool_result", output: "x".repeat(70) + " beyond the preview" },
+          { type: "tool_result", output: { private: "structured" } },
+          { type: "image", text: "image marker" },
+        ],
+      },
+      { role: "user", content: "next" },
+    ];
+    const result = assembler.assemble({
+      messages, summaries: new Map(), tokenBudget: 100000, freshTailTurns: 1,
+    });
+    expect(result.messages[0].content).toContain(`result ${"x".repeat(53)}...`);
+    expect(result.messages[0].content).not.toMatch(/beyond the preview|structured|image marker/);
+  });
+
   it.each(["assistant", "toolResult"])("gives a leading %s its own summary turn", (role) => {
     const messages: AgentMessage[] = [
       { role, content: "leading context" },

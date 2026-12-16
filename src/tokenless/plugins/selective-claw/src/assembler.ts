@@ -220,6 +220,8 @@ function extractText(msg: AgentMessage): string {
         if (typeof block === "string") return block;
         if (block?.type === "text" && typeof block.text === "string")
           return block.text;
+        if (block?.type === "tool_result" && typeof block.output === "string")
+          return block.output;
         return "";
       })
       .join(" ");
