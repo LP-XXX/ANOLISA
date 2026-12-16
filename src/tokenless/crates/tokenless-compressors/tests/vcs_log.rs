@@ -242,6 +242,48 @@ fn large_log_over_threshold_uses_stage2_with_full_shas_and_stat_filenames() {
 }
 
 #[test]
+fn stage2_keeps_issue_references_for_all_recognized_verbs() {
+    let log = make_multi_commit_log(12, false, false, true);
+    for trailer in [
+        "Fix #3503",
+        "Fixes https://example.org/issues/3503",
+        "Fix https://example.org/issues/3503",
+        "fIXeD HTTP://example.org/issues/3503",
+        "Closes https://example.org/issues/3503",
+        "Close https://example.org/issues/3503",
+        "Closed https://example.org/issues/3503",
+        "Resolves https://example.org/issues/3503",
+        "Resolve https://example.org/issues/3503",
+        "Resolved https://example.org/issues/3503",
+        "Refs https://example.org/issues/3503",
+        "Ref https://example.org/issues/3503",
+        "Fix: https://example.org/issues/3503",
+    ] {
+        let input = log.replacen(
+            "Fixes #3503",
+            &format!("{trailer}\n        related item"),
+            1,
+        );
+        let store = InMemoryStore::new();
+        let outcome =
+            VcsLogCompressor.compress_with_recovery(&input, Some(&store), &RecoveryMethod::Shell);
+        assert_eq!(outcome.recoverability, Recoverability::Retrievable);
+        assert!(
+            outcome
+                .output
+                .contains(&format!("  {trailer} related item")),
+            "{trailer}"
+        );
+        assert!(!outcome.output.contains("Fixes a race condition"));
+        let key = &outcome.stash_writes[0].key;
+        assert_eq!(
+            store.retrieve(key).unwrap().as_deref(),
+            Some(input.as_str())
+        );
+    }
+}
+
+#[test]
 fn stage2_preserves_native_merge_header_and_notes_merge_parents_in_banner() {
     let body = make_long_body();
     let mut parts = Vec::new();

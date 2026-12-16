@@ -50,9 +50,7 @@ const MIN_RETRIEVABLE_SAVINGS_OVER_LOSSLESS: usize = 500;
 
 /// Key commit trailers retained verbatim during Stage 2 body folding.
 ///
-/// Matches both RFC-822 colon trailers (`Fixes: ...`, `Closes: ...`) and
-/// colonless GitHub issue/URL reference lines (`Fixes #123`, `Closes https://...`)
-/// without matching ordinary prose sentences such as `Fixes a race condition`.
+/// Matches RFC-822 colon trailers and standard Git-generated references.
 const KEY_TRAILER_PREFIXES: &[&str] = &[
     "fixes:",
     "fix:",
@@ -77,25 +75,12 @@ const KEY_TRAILER_PREFIXES: &[&str] = &[
     "tested-by:",
     "reported-by:",
     "suggested-by:",
-    "fixes #",
-    "fix #",
-    "fixed #",
-    "closes #",
-    "close #",
-    "closed #",
-    "resolves #",
-    "resolve #",
-    "resolved #",
-    "refs #",
-    "ref #",
-    "fixes http://",
-    "fixes https://",
-    "closes http://",
-    "closes https://",
-    "resolves http://",
-    "resolves https://",
-    "refs http://",
-    "refs https://",
+];
+
+/// Colonless trailers must start with one of these verbs and an issue or URL.
+const ISSUE_TRAILER_VERBS: &[&str] = &[
+    "fixes", "fix", "fixed", "closes", "close", "closed", "resolves", "resolve", "resolved",
+    "refs", "ref",
 ];
 
 /// Stable operations performed inside the VCS log domain.
@@ -726,11 +711,21 @@ fn leading_ws_bytes(line: &str) -> usize {
 }
 
 fn is_key_trailer(line: &str) -> bool {
-    KEY_TRAILER_PREFIXES.iter().any(|prefix| {
-        line.len() >= prefix.len()
-            && line.is_char_boundary(prefix.len())
-            && line[..prefix.len()].eq_ignore_ascii_case(prefix)
-    })
+    let has_prefix = |text: &str, prefix: &str| {
+        text.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
+    KEY_TRAILER_PREFIXES
+        .iter()
+        .any(|prefix| has_prefix(line, prefix))
+        || line.split_once(' ').is_some_and(|(verb, reference)| {
+            ISSUE_TRAILER_VERBS
+                .iter()
+                .any(|candidate| verb.eq_ignore_ascii_case(candidate))
+                && ["#", "http://", "https://"]
+                    .iter()
+                    .any(|prefix| has_prefix(reference, prefix))
+        })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
