@@ -251,16 +251,20 @@ def _verify_requirements_references(relative: str, expected: str, text: str) -> 
         )
 
 
-def verify_versions(root: Path, contract: Path) -> str:
-    """Return the source version after checking packaged release metadata."""
-    cargo_path = root / "Cargo.toml"
+def read_workspace_version(cargo_path: Path) -> str:
+    """Read the canonical Tokenless version from the Cargo workspace."""
     cargo = read_toml(cargo_path)
     workspace = cargo.get("workspace")
     package = workspace.get("package") if isinstance(workspace, dict) else None
     expected = package.get("version") if isinstance(package, dict) else None
     if not isinstance(expected, str) or not expected:
         raise SystemExit(f"ERROR: {cargo_path} has no workspace package version")
+    return expected
 
+
+def verify_versions(root: Path, contract: Path) -> str:
+    """Return the source version after checking packaged release metadata."""
+    expected = read_workspace_version(root / "Cargo.toml")
     contract_doc = read_toml(contract)
     component = contract_doc.get("component")
     if not isinstance(component, dict):
@@ -342,14 +346,21 @@ def parse_args() -> argparse.Namespace:
     """Parse source and contract paths."""
     parser = argparse.ArgumentParser()
     parser.add_argument("source_root", type=Path)
-    parser.add_argument("contract", type=Path)
-    return parser.parse_args()
+    parser.add_argument("contract", type=Path, nargs="?")
+    parser.add_argument("--workspace-version", action="store_true", help="print just the source version")
+    args = parser.parse_args()
+    if (args.contract is None) != args.workspace_version:
+        parser.error("specify a contract or --workspace-version")
+    return args
 
 
 def main() -> int:
     """Print the verified release version for the packaging shell script."""
     args = parse_args()
     root = args.source_root.resolve()
+    if args.workspace_version:
+        print(read_workspace_version(root / "Cargo.toml"))
+        return 0
     contract = args.contract.resolve()
     version = verify_versions(root, contract)
     verify_adapter_coverage(root, contract)

@@ -3,6 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+node "$ROOT/tests/test-package-npm-version.mjs"
 TMP="$(mktemp -d /tmp/tokenless-npm-package-test.XXXXXX)"
 PREBUILT="$ROOT/target/npm-prebuilt"
 BACKUP="$TMP/npm-prebuilt.backup"

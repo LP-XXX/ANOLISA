@@ -58,13 +58,13 @@ const npmDir = join(tokenlessRoot, 'npm');
 const distDir = join(npmDir, 'dist');
 const prebuiltRoot = join(tokenlessRoot, 'target', 'npm-prebuilt');
 
-// Read version from workspace Cargo.toml
-const cargoToml = readFileSync(join(tokenlessRoot, 'Cargo.toml'), 'utf-8');
-const versionMatch = cargoToml.match(/\[workspace\.package\][\s\S]*?version\s*=\s*"([^"]+)"/);
-const version = versionMatch ? versionMatch[1] : cargoToml.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
-if (!version) {
-  console.error('Error: Could not parse version from Cargo.toml');
-  process.exit(1);
+const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
+const RELEASE_SCRIPT = join(tokenlessRoot, 'packaging', 'raw', 'verify-release.py');
+
+function readVersion() {
+  return execFileSync(PYTHON, [RELEASE_SCRIPT, '--workspace-version', tokenlessRoot], {
+    encoding: 'utf-8',
+  }).trim();
 }
 
 // The QwenPaw requirements pin carries two spellings of this one version: the
@@ -79,17 +79,16 @@ if (!version) {
 // stamps templates.
 const WHEEL_VERSION_SCRIPT = join(tokenlessRoot, 'packaging', 'raw', 'wheel-version.py');
 
-function wheelFilenameVersion() {
-  const python = process.platform === 'win32' ? 'python' : 'python3';
+function wheelFilenameVersion(version) {
   let normalized;
   try {
-    normalized = execFileSync(python, [WHEEL_VERSION_SCRIPT, version], {
+    normalized = execFileSync(PYTHON, [WHEEL_VERSION_SCRIPT, version], {
       encoding: 'utf-8',
     }).trim();
   } catch (error) {
     throw new Error(
       `cannot normalize ${version} into a wheel filename version ` +
-      `(${python} ${WHEEL_VERSION_SCRIPT}): ${error.message}`,
+      `(${PYTHON} ${WHEEL_VERSION_SCRIPT}): ${error.message}`,
     );
   }
   if (!normalized) {
@@ -356,7 +355,7 @@ function collectPrebuiltBinaries(target, binDir) {
   return binaryPaths;
 }
 
-function packagePlatform(target, binaryPaths) {
+function packagePlatform(target, binaryPaths, version) {
   const pkgName = `@anolisa/tokenless-${target.pkg_suffix}`;
   const pkgDir = join(distDir, `tokenless-${target.pkg_suffix}`);
 
@@ -446,7 +445,7 @@ function verifyAdaptersReady() {
  * index.ts. The dsh entry is plain ESM, but its package manifest is generated
  * from the component version and is validated by the same Makefile seam.
  */
-function buildAdapters() {
+function buildAdapters(version) {
   const openclawDir = join(tokenlessRoot, 'adapters', 'tokenless', 'openclaw');
 
   // Always rebuild: the plugin's `npm run build` cleans dist/ first, so a
@@ -489,7 +488,7 @@ function buildAdapters() {
  * install-adapter-resources does for FHS installs: strip build-only
  * artifacts, stamp the version templates, and mark scripts executable.
  */
-function copyAdapters(rootPkgDir) {
+function copyAdapters(rootPkgDir, version) {
   const adaptersSrc = join(tokenlessRoot, 'adapters', 'tokenless');
   const adaptersDest = join(rootPkgDir, 'adapters', 'tokenless');
   const legacyAgentscopeSrc = join(adaptersSrc, 'agentscope');
@@ -531,7 +530,7 @@ function copyAdapters(rootPkgDir) {
   // Stamp *.in templates with the release version (Makefile does this via
   // stamp-adapter-templates for RPM installs) and drop the raw templates. The
   // QwenPaw requirements pin also needs the wheel-filename spelling.
-  const wheelVersion = wheelFilenameVersion();
+  const wheelVersion = wheelFilenameVersion(version);
   walkFiles(adaptersDest, (p) => {
     if (p.endsWith('.in')) {
       const stamped = readFileSync(p, 'utf-8')
@@ -547,7 +546,7 @@ function copyAdapters(rootPkgDir) {
   });
 }
 
-function packageRoot(targets, { skipAdapterBuild = false } = {}) {
+function packageRoot(targets, { skipAdapterBuild, version }) {
   const rootPkgDir = join(distDir, 'tokenless');
   console.log(`\n📦 Packaging anolisa-tokenless@${version} (root)...`);
 
@@ -582,9 +581,9 @@ process.exit(1);
   if (skipAdapterBuild) {
     verifyAdaptersReady();
   } else {
-    buildAdapters();
+    buildAdapters(version);
   }
-  copyAdapters(rootPkgDir);
+  copyAdapters(rootPkgDir, version);
 
   // Copy README and LICENSE
   const readmeSrc = join(tokenlessRoot, 'README.md');
@@ -647,9 +646,10 @@ process.exit(1);
 }
 
 async function main() {
+  const { targets, skipAdapterBuild } = parseArgs();
+  const version = readVersion();
   console.log(`\n🚀 Token-Less npm packaging (v${version})\n`);
 
-  const { targets, skipAdapterBuild } = parseArgs();
   console.log(`Targets: ${targets.map((target) => target.pkg_suffix).join(', ')}`);
 
   // Validate the complete input set before replacing an existing dist tree.
@@ -666,12 +666,12 @@ async function main() {
   mkdirSync(distDir, { recursive: true });
 
   for (const [target, binaryPaths] of verified) {
-    packagePlatform(target, binaryPaths);
+    packagePlatform(target, binaryPaths, version);
   }
 
   // The root package always advertises every published platform package, even
   // when only one selected platform package is assembled locally.
-  packageRoot(TARGETS, { skipAdapterBuild });
+  packageRoot(TARGETS, { skipAdapterBuild, version });
 
   console.log(`\n✅ Selected packages ready in: ${distDir}/`);
   console.log('\nTo publish (platform packages first, root last; registry pinned to npmjs):');
