@@ -329,6 +329,12 @@ fn read_record(row: &rusqlite::Row<'_>, include_content: bool) -> Result<Value, 
             return Err(invalid(name, "invalid value"));
         }
     }
+    for name in ["stash_writes", "stash_errors", "stash_size"] {
+        let value = &values[name];
+        if !value.is_null() && value.as_u64().is_none() {
+            return Err(invalid(name, "invalid value"));
+        }
+    }
     for name in ["timestamp", "operation", "agent_id"] {
         if !values[name].is_string() {
             return Err(invalid(name, "invalid value"));

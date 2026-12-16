@@ -31,6 +31,9 @@ fn legacy_fields_content_and_no_migration() {
     assert_eq!(record["before_text"], "original");
     assert_eq!(record["after_text"], "short");
     assert_eq!(record["before_output"], Value::Null);
+    for field in ["stash_writes", "stash_errors", "stash_size"] {
+        assert_eq!(record[field], Value::Null);
+    }
     assert_eq!(record["timestamp"], "2026-01-01T00:00:00Z");
     assert_eq!(record["content_included"], true);
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
@@ -388,5 +391,44 @@ fn invalid_records_identify_only_the_source_id_and_field() {
             matches!(&error, ReadError::InvalidRecord { id: Some(1), field: actual, .. } if *actual == field)
         );
         assert!(!error.to_string().contains("private malformed"));
+    }
+}
+
+#[test]
+fn stash_counts_must_be_null_or_nonnegative_integers() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("stats.db");
+    let conn = Connection::open(&path).unwrap();
+    legacy(&conn);
+    let fields = ["stash_writes", "stash_errors", "stash_size"];
+    for field in fields {
+        conn.execute(&format!("ALTER TABLE stats ADD COLUMN {field} INTEGER"), [])
+            .unwrap();
+    }
+    let reader = StatsReader::open(&path).unwrap();
+    let query = RecordQuery::default();
+    for field in fields {
+        for value in ["'bad counter'", "-1"] {
+            conn.execute(&format!("UPDATE stats SET {field}={value}"), [])
+                .unwrap();
+            for result in [
+                reader.list(&query).map(|_| ()),
+                reader.get(1, false).map(|_| ()),
+                reader.list_for_tools(&query, &["t".into()]).map(|_| ()),
+            ] {
+                let error = result.unwrap_err();
+                assert!(matches!(
+                    &error,
+                    ReadError::InvalidRecord { id: Some(1), field: actual, .. } if *actual == field
+                ));
+                assert!(!error.to_string().contains("bad counter"));
+            }
+        }
+        conn.execute(&format!("UPDATE stats SET {field}=0"), [])
+            .unwrap();
+        assert_eq!(reader.get(1, false).unwrap().unwrap()[field], 0);
+        conn.execute(&format!("UPDATE stats SET {field}=NULL"), [])
+            .unwrap();
+        assert_eq!(reader.get(1, false).unwrap().unwrap()[field], Value::Null);
     }
 }
