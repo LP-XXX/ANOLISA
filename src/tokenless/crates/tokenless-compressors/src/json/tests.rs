@@ -763,6 +763,43 @@ fn record_array_without_stash_does_not_fall_back_to_positional_truncation() {
 }
 
 #[test]
+fn failure_status_enums_keep_otherwise_omitted_records() {
+    for (field, status, retained) in [
+        ("status", "FAILURE", true),
+        ("state", " FaIl ", true),
+        ("level", "failure", true),
+        ("severity", "FAIL", true),
+        ("status", "failover", false),
+    ] {
+        let store = InMemoryStore::new();
+        let mut values = records(40);
+        for (index, value) in values.iter_mut().enumerate() {
+            let record = value.as_object_mut().unwrap();
+            record.remove("status");
+            record.insert(
+                field.into(),
+                Value::from(if index == 5 { status } else { "ok" }),
+            );
+        }
+        let input = serde_json::to_string(&values).unwrap();
+        let outcome = JsonCompressor::default()
+            .compress(&input, &context(Some(&store)))
+            .unwrap();
+        let ids = selected_record_ids(&outcome);
+        assert_eq!(ids.len(), RECORD_MAX_ITEMS);
+        assert_eq!(ids.contains(&5), retained, "{field}={status}");
+        assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(
+            store
+                .retrieve(extract_hash(&outcome.output).unwrap())
+                .unwrap()
+                .as_deref(),
+            Some(input.as_str())
+        );
+    }
+}
+
+#[test]
 fn record_stash_failure_keeps_every_record() {
     let values = records(40);
     let input = serde_json::to_string(&values).unwrap();

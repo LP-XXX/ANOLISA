@@ -584,7 +584,8 @@ fn has_error_signal(record: &ExactMap<'_>) -> bool {
         STATUS_FIELDS.contains(&key.as_str())
             && value.as_str().is_some_and(|status| {
                 let status = status.to_ascii_lowercase();
-                STATUS_SIGNALS.iter().any(|signal| status.contains(signal))
+                matches!(status.trim(), "fail" | "failure")
+                    || STATUS_SIGNALS.iter().any(|signal| status.contains(signal))
             })
     })
 }
