@@ -150,3 +150,36 @@ fn exact_ids_still_pair_reversed_parallel_results() {
         "a"
     );
 }
+
+#[test]
+fn invalid_primary_ids_use_fallback_for_parallel_results() {
+    for primary in [Value::Null, json!(17), json!("")] {
+        let doc = collect(
+            json!([
+                {"id":primary, "tool_call_id":"a", "name":"read_file", "arguments":{"path":"a"}},
+                {"id":primary, "tool_call_id":"b", "name":"read_file", "arguments":{"path":"b"}},
+                {"id":"c", "tool_call_id":"ignored", "name":"read_file", "arguments":{"path":"c"}}
+            ]),
+            &[("b", "B"), ("a", "A"), ("c", "C")],
+        );
+        let steps = doc["steps"].as_array().unwrap();
+        assert_eq!(steps.len(), 1, "primary ID: {primary}");
+        let calls = steps[0]["tool_calls"].as_array().unwrap();
+        assert_eq!(calls.len(), 3);
+        for (call, id) in calls.iter().zip(["a", "b", "c"]) {
+            assert_eq!(call["tool_call_id"], id, "primary ID: {primary}");
+            assert_eq!(
+                call["extra"]["result_timestamp"],
+                "1970-01-01T00:00:02.000Z"
+            );
+        }
+        let results = steps[0]["observation"]["results"].as_array().unwrap();
+        assert_eq!(results.len(), 3);
+        assert_eq!(results[0]["source_call_id"], "b");
+        assert_eq!(results[0]["content"], "B");
+        assert_eq!(results[1]["source_call_id"], "a");
+        assert_eq!(results[1]["content"], "A");
+        assert_eq!(results[2]["source_call_id"], "c");
+        assert_eq!(results[2]["content"], "C");
+    }
+}

@@ -178,10 +178,13 @@ fn parse_tool_calls(
                 .get("name")
                 .or_else(|| call.get("name"))
                 .and_then(Value::as_str)?;
-            let id = call
-                .get("id")
-                .or_else(|| call.get("tool_call_id"))
-                .and_then(Value::as_str)
+            let usable_id = |key| {
+                call.get(key)
+                    .and_then(Value::as_str)
+                    .filter(|id| !id.is_empty())
+            };
+            let id = usable_id("id")
+                .or_else(|| usable_id("tool_call_id"))
                 .map(String::from)
                 .unwrap_or_else(|| {
                     let id = format!("hermes-{message_id}-{index}");
