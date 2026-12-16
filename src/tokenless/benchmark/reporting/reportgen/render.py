@@ -69,7 +69,12 @@ def joined_choices(value, choices):
 
 
 def operation_name(row):
-    names = [title for key, title in OPERATIONS.items() if key in row.mechanism]
+    mechanism = row.mechanism
+    names = (
+        [title for key, title in OPERATIONS.items() if key in mechanism]
+        if isinstance(mechanism, str)
+        else []
+    )
     return "；".join(names) or "原测量未提供已知处理标记；需查看私有原始记录"
 
 
