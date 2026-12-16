@@ -204,6 +204,7 @@ fi
 OUT=""
 ISOLATED_OUT=""
 pass "postinstall.js runs against the fake package layout (node $("$NODE_BIN" --version 2>&1), ${RUN_MODE} env)"
+"$NODE_BIN" "$SCRIPT_DIR/test-npm-postinstall-package.mjs"
 
 adapters_of() { printf '%s\n' "$TEST_DIR/$1/home/.local/share/anolisa/adapters/tokenless"; }
 contract_of() { printf '%s\n' "$TEST_DIR/$1/home/.local/share/anolisa/components/tokenless/component.toml"; }

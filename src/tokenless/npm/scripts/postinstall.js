@@ -233,6 +233,22 @@ function main() {
     process.exit(1);
   }
 
+  try {
+    const rootManifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
+    const nativeManifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
+    // Older package manifests only advertised the root version.
+    const expectedVersion = rootManifest.optionalDependencies?.[pkgName] ?? rootManifest.version;
+    if (typeof expectedVersion !== 'string' || !expectedVersion ||
+        nativeManifest.name !== pkgName || nativeManifest.version !== expectedVersion) {
+      throw new Error(
+        `expected ${pkgName}@${expectedVersion}, found ${nativeManifest.name}@${nativeManifest.version}`,
+      );
+    }
+  } catch (error) {
+    console.error(`anolisa-tokenless: Cannot validate platform package ${pkgName}: ${error.message}`);
+    process.exit(1);
+  }
+
   // Ensure bin/ directory exists
   if (!existsSync(binDir)) {
     mkdirSync(binDir, { recursive: true });
