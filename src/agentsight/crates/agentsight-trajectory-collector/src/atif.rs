@@ -151,15 +151,15 @@ pub fn convert_qoder_events(
                     Some(m) => m,
                     None => continue,
                 };
-                if let Some((time, raw)) = te
+                let event_time = te
                     .get("timestamp")
                     .and_then(|value| value.as_str())
                     .and_then(|raw| {
                         chrono::DateTime::parse_from_rfc3339(raw)
                             .ok()
                             .map(|time| (time, raw))
-                    })
-                {
+                    });
+                if let Some((time, raw)) = event_time {
                     if latest_activity
                         .as_ref()
                         .is_none_or(|(previous, _)| time > *previous)
@@ -268,7 +268,12 @@ pub fn convert_qoder_events(
                                     .unwrap_or("")
                                     .to_string(),
                                 arguments: tool_input,
-                                extra: None,
+                                extra: event_time.map(|(_, raw)| {
+                                    HashMap::from([(
+                                        "start_timestamp".into(),
+                                        serde_json::Value::String(raw.into()),
+                                    )])
+                                }),
                             });
                         }
                         _ => {}
