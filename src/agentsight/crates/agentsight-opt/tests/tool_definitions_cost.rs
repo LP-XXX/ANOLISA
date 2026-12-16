@@ -136,3 +136,75 @@ fn schema_estimate_accounts_for_cjk_text() {
     // 150 CJK characters at 1.5 chars/token plus the nine-token JSON wrapper.
     assert_eq!(cost.calls[0].tool_definitions, 109);
 }
+
+#[test]
+fn prompt_evidence_stops_at_full_snapshots() {
+    for (source, extra, copied, expected) in [
+        (
+            "user",
+            json!({"request_context_snapshot":true}),
+            false,
+            1200,
+        ),
+        (
+            "agent",
+            json!({"request_context_snapshot":true}),
+            true,
+            1200,
+        ),
+        (
+            "system",
+            json!({"system_prompt_snapshot":true}),
+            false,
+            2400,
+        ),
+        ("user", json!({}), false, 2400),
+    ] {
+        let traj = trajectory(
+            Value::Null,
+            json!([
+                {"step_id":1,"source":"user","message":"x ".repeat(4000)},
+                {"step_id":2,"source":"agent","message":"before"},
+                {"step_id":3,"source":source,"message":"new","extra":extra,"is_copied_context":copied},
+                {"step_id":4,"source":"agent","message":"after"}
+            ]),
+        );
+        let set = extract_waste_candidates(&traj).unwrap();
+        let prompt = set
+            .candidates
+            .iter()
+            .find(|c| c.id == "user_prompt")
+            .unwrap();
+        assert_eq!(prompt.potential_save_tokens, expected, "{source} {extra}");
+    }
+}
+
+#[test]
+fn snapshot_keeps_its_own_content_and_discards_unreplayed_evidence() {
+    let traj = trajectory(
+        Value::Null,
+        json!([
+            {"step_id":1,"source":"user","message":"x ".repeat(4000)},
+            {"step_id":2,"source":"agent","message":"before",
+             "observation":{"results":[{"content":"old ".repeat(3000)}]}},
+            {"step_id":3,"source":"user","message":"y ".repeat(4000),
+             "extra":{"request_context_snapshot":true},
+             "observation":{"results":[{"content":"new ".repeat(2500)}]}},
+            {"step_id":4,"source":"agent","message":"after"}
+        ]),
+    );
+    let set = extract_waste_candidates(&traj).unwrap();
+    let prompt = set
+        .candidates
+        .iter()
+        .find(|c| c.id == "user_prompt")
+        .unwrap();
+    assert_eq!(prompt.potential_save_tokens, 2400);
+    let outputs = set
+        .candidates
+        .iter()
+        .find(|c| c.id == "tool_output")
+        .unwrap();
+    assert!(outputs.snippet.starts_with("new "));
+    assert_eq!(outputs.steps, [1]);
+}

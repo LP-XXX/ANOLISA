@@ -9,6 +9,9 @@
 
 pub mod llm;
 mod prompts;
+mod replay;
+
+use replay::{is_request_context_snapshot, replay_end_ordinals};
 
 use std::collections::HashMap;
 
@@ -553,13 +556,7 @@ fn compute_llm_calls(traj: &AtifTrajectory) -> Vec<LlmCall> {
     let mut system_chars = 0usize;
 
     for step in &traj.steps {
-        if step
-            .extra
-            .as_ref()
-            .and_then(|extra| extra.get(agentsight_atif::EXTRA_REQUEST_CONTEXT_SNAPSHOT))
-            .and_then(serde_json::Value::as_bool)
-            == Some(true)
-        {
+        if is_request_context_snapshot(step) {
             b.hist_user = 0;
             b.hist_assistant = 0;
             b.hist_tool = 0;
@@ -1297,7 +1294,8 @@ pub(crate) fn extract_waste_candidates_from(
     let mut user_inputs: Vec<(usize, usize, usize, String)> = Vec::new();
 
     let mut turn_idx: i64 = -1;
-    for step in &trajectory.steps {
+    let replay_ends = replay_end_ordinals(&trajectory.steps, total_steps);
+    for (step, end) in trajectory.steps.iter().zip(replay_ends) {
         if step.is_copied_context == Some(true) {
             continue;
         }
@@ -1305,10 +1303,11 @@ pub(crate) fn extract_waste_candidates_from(
             "agent" => {
                 turn_idx += 1;
                 let step_no = turn_idx.max(0) as usize;
+                let replays = end.saturating_sub(step_no + 1);
                 for (k, result) in step.results().iter().enumerate() {
                     let text = result.content.as_deref().unwrap_or("");
                     let toks = estimate_tokens(text);
-                    if toks >= TOOL_TRIM_MIN {
+                    if toks >= TOOL_TRIM_MIN && replays > 0 {
                         let name = result
                             .source_call_id
                             .as_deref()
@@ -1342,7 +1341,7 @@ pub(crate) fn extract_waste_candidates_from(
                             name,
                             toks,
                             trunc(text, SNIPPET_CHARS),
-                            total_steps.saturating_sub(step_no + 1),
+                            replays,
                         ));
                     }
                 }
@@ -1353,12 +1352,11 @@ pub(crate) fn extract_waste_candidates_from(
                 if toks >= USER_LARGE_MIN {
                     // The message arrives after turn_idx + 1 agent turns have
                     // finished, so it enters the context of the turns that
-                    // follow - never the turn that completed before it was
-                    // sent. turn_idx is -1 before the first agent step, hence
-                    // the +1: a leading message is replayed by every turn.
+                    // follow, up to the next full snapshot. turn_idx is -1
+                    // before the first agent step, so replay can start at 0.
                     let first_replay_turn = (turn_idx + 1) as usize;
-                    if first_replay_turn < total_steps {
-                        let replays = total_steps - first_replay_turn;
+                    if first_replay_turn < end {
+                        let replays = end - first_replay_turn;
                         user_inputs.push((
                             first_replay_turn,
                             replays,
@@ -1375,13 +1373,13 @@ pub(crate) fn extract_waste_candidates_from(
             for result in step.results() {
                 let text = result.content.as_deref().unwrap_or("");
                 let tokens = estimate_tokens(text);
-                if tokens >= TOOL_TRIM_MIN && first_replay < total_steps {
+                if tokens >= TOOL_TRIM_MIN && first_replay < end {
                     tool_outputs.push((
                         first_replay,
                         "replayed context".into(),
                         tokens,
                         trunc(text, SNIPPET_CHARS),
-                        total_steps - first_replay,
+                        end - first_replay,
                     ));
                 }
             }
