@@ -1,0 +1,33 @@
+name: L4 review follow-up Linux
+on:
+  push:
+    branches: [ci-fix3-e1226132]
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: PR ${{ matrix.pr }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 12457
+            sha: e1226132abfb05f06232db55660a087ea926c08b
+          - pr: 12461
+            sha: 7b3a7599c5ae808e9c9c765d225d7146a00fad23
+          - pr: 12497
+            sha: e9741b7c8a40cd55f9c2e520d9326b306696a2f3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          python -m pip install pytest pydantic tiktoken
+          make -C src/tokenless test-benchmark-l4 L4_TEST_PYTHON="$(command -v python)"
+      - run: bash scripts/docs-lint.sh
