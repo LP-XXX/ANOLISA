@@ -1,0 +1,43 @@
+name: L4 review verification
+on:
+  push:
+    branches: [ci-mail1649-l4]
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: L4 PR ${{ matrix.pr }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 12374
+            sha: 81a8770ea559b6e35dd5b64351cfc48f846b4534
+          - pr: 12482
+            sha: af13738fedc088e1d8d9c310c69b25e5b00f4c2f
+          - pr: 12461
+            sha: 37c8e2bedeb613992de14fcc90a88d2feeca3f29
+          - pr: 12444
+            sha: fad1123817e89c183dcc4adedf2701f2d50649f1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          python -m pip install pytest pydantic tiktoken
+      - run: make -C src/tokenless test-benchmark-l4
+      - if: matrix.pr == 12444
+        run: |
+          make -C src/tokenless test-benchmark-reporting
+          python -m pytest -q src/tokenless/benchmark/l4-end-to-end/tests
+      - if: matrix.pr == 12461
+        run: |
+          for zone in Asia/Shanghai America/New_York Pacific/Kiritimati; do
+            TZ=$zone make -C src/tokenless test-benchmark-l4
+          done
